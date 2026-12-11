@@ -48,7 +48,7 @@ header p{margin:0;color:var(--sub);font-size:14px}
 </style>
 <header class="band" style="padding-bottom:0">
   <h1>G検定 単語カード</h1>
-  <p>カード：› かタップで 用語→意味→次へ。4択：選ぶと答え合わせ、正解なら自動で次へ。</p>
+  <p>カード：› かタップで 用語→意味→次へ。前回の番号から再開します。4択：選ぶと答え合わせ、正解なら自動で次へ。</p>
   <div class="prog"><div class="bar"><i id="bar"></i></div><span id="ptxt">0 / 0 覚えた</span></div>
   <div class="ctl">
     <div class="seg mode" role="group" aria-label="モード" style="flex-basis:100%">
@@ -91,7 +91,11 @@ header p{margin:0;color:var(--sub);font-size:14px}
 .judge button{min-height:54px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:17px;font-weight:700}
 #ng{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
 #ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.pos{text-align:center;color:var(--sub);font-size:14px;margin-top:8px}
+.pos{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;color:var(--sub);font-size:14px;margin-top:10px}
+#posT{font-weight:700;color:var(--ink);font-size:15px}
+.jp{display:flex;align-items:center;gap:6px}
+.jp input{width:84px;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 10px;font-size:16px}
+.jp button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px;font-size:14px}
 </style>
 <section class="band" style="padding-top:16px" id="cardSec">
   <div class="stage">
@@ -106,7 +110,7 @@ header p{margin:0;color:var(--sub);font-size:14px}
     <button id="ng">× まだ</button>
     <button id="ok">○ 覚えた</button>
   </div>
-  <div class="pos" id="pos"></div>
+  <div class="pos" id="pos"><span id="posT"></span><label class="jp">No.<input id="jump" type="number" inputmode="numeric" min="1" aria-label="番号を指定して移動"><button id="jumpGo">へ移動</button></label></div>
 </section>
 
 <style>
@@ -121,6 +125,8 @@ li .st.on{background:var(--ok);border-color:var(--ok);color:#fff}
 li h3{margin:0;font-size:17px;line-height:1.35}
 li h3 small{font-weight:400;color:var(--sub);font-size:13px;margin-left:6px}
 li p{margin:3px 0 0;font-size:15px;color:var(--sub)}
+.no{display:inline-block;min-width:2.4em;color:var(--sub);font-weight:500;font-size:14px}
+.here{font-style:normal;font-size:12px;font-weight:700;color:var(--bg);background:var(--ok);border-radius:20px;padding:1px 8px;margin-left:6px;vertical-align:2px}
 .pb{font-style:normal;font-size:12px;font-weight:700;color:var(--acc);border:1px solid var(--acc);border-radius:20px;padding:0 7px;margin-left:6px;vertical-align:2px}
 li.gh{display:block;padding:22px 0 8px;border-bottom:2px solid var(--ink)}
 li.gh h3{font-size:19px}
@@ -603,6 +609,7 @@ l|AIと雇用|AIによる自動化で仕事が置き換わる一方、新しい�
 
 const HI=new Set(["チューリングテスト", "ダートマス会議", "第1次AIブーム", "第2次AIブーム", "第3次AIブーム", "探索木", "幅優先探索", "深さ優先探索", "エキスパートシステム", "MYCIN", "知識獲得のボトルネック", "オントロジー", "フレーム問題", "シンボルグラウンディング問題", "中国語の部屋", "強いAI・弱いAI", "シンギュラリティ", "AI効果", "次元の呪い", "ノーフリーランチ定理", "ILSVRC", "AIのレベル分け", "特徴表現学習", "ブラックボックス問題", "教師あり学習", "教師なし学習", "強化学習", "半教師あり学習", "自己教師あり学習", "回帰", "分類", "線形回帰", "ロジスティック回帰", "サポートベクターマシン", "カーネルトリック", "決定木", "アンサンブル学習", "バギング", "ブースティング", "ランダムフォレスト", "k近傍法", "k-means法", "主成分分析", "協調フィルタリング", "マルコフ決定過程", "Q学習", "過学習", "汎化性能", "正則化", "L1正則化", "L2正則化", "ホールドアウト法", "交差検証", "混同行列", "正解率", "適合率", "再現率", "F値", "ROC曲線とAUC", "ε-greedy方策", "方策勾配法", "Actor-Critic", "未学習", "RMSE", "MAE", "コールドスタート問題", "バンディットアルゴリズム", "単純パーセプトロン", "多層パーセプトロン", "活性化関数", "シグモイド関数", "tanh関数", "ReLU", "ソフトマックス関数", "誤差逆伝播法", "勾配消失問題", "勾配爆発問題", "勾配降下法", "確率的勾配降下法", "学習率", "局所最適解", "鞍点", "モメンタム", "Adam", "ドロップアウト", "早期終了", "バッチ正規化", "損失関数", "平均二乗誤差", "交差エントロピー誤差", "ハイパーパラメータ", "グリッドサーチ", "オートエンコーダ", "事前学習", "ファインチューニング", "転移学習", "蒸留", "量子化", "プルーニング", "GPU", "TPU", "二重降下現象", "CNN", "畳み込み層", "プーリング層", "ストライド", "パディング", "ネオコグニトロン", "AlexNet", "ResNet", "データ拡張", "物体検出", "R-CNN", "YOLO", "セマンティックセグメンテーション", "インスタンスセグメンテーション", "U-Net", "RNN", "LSTM", "GRU", "Seq2Seq", "Attention", "Transformer", "Self-Attention", "Multi-Head Attention", "位置エンコーディング", "word2vec", "BERT", "GPT", "ViT", "CLIP", "GAN", "VAE", "拡散モデル", "DQN", "AlphaGo", "特徴マップ", "畳み込み層のパラメータ数", "GAP", "Query・Key・Value", "教師強制", "Mixup", "CutMix", "形態素解析", "TF-IDF", "Bag-of-Words", "skip-gramとCBOW", "MFCC", "WaveNet", "経験再生", "sim2real", "Zero-shot", "破壊的忘却", "大規模言語モデル", "基盤モデル", "スケーリング則", "プロンプトエンジニアリング", "Few-shot", "In-Context Learning", "Chain-of-Thought", "ハルシネーション", "RLHF", "RAG", "マルチモーダル", "プロンプトインジェクション", "インストラクションチューニング", "個人情報保護法", "個人識別符号", "要配慮個人情報", "匿名加工情報", "仮名加工情報", "著作権法第30条の4", "AI生成物の著作権", "依拠性", "不正競争防止法", "営業秘密", "限定提供データ", "AI・データの利用に関する契約ガイドライン", "AI事業者ガイドライン", "広島AIプロセス", "GDPR", "EU AI法", "説明可能AI", "LIME", "SHAP", "Grad-CAM", "アルゴリズムバイアス", "ディープフェイク", "敵対的事例攻撃", "データ汚染攻撃", "フィルターバブル", "ELSI", "自律型致死兵器システム", "準委任契約", "請負契約", "ハードローとソフトロー", "リスクベースアプローチ", "AIガバナンス", "公平性", "透明性", "アカウンタビリティ", "代理変数", "プライバシー・バイ・デザイン", "AI開発の4フェーズ", "CRISP-DM", "MLOps", "PoC", "データリーケージ", "アノテーション", "データの偏り", "コサイン類似度", "ユークリッド距離", "相関係数", "疑似相関", "正規分布", "分散と標準偏差", "条件付き確率", "p値", "最尤法"]);
 R.forEach(r=>r.p=HI.has(r.t));
+R.sort((a,b)=>b.p-a.p);
 const K='gkentei-cards-v1';
 let st={known:[],dir:'a',cat:'all',pri:'all',only:false};
 try{const s=JSON.parse(localStorage.getItem(K)||'null');if(s)st=Object.assign(st,s)}catch(e){}
@@ -618,11 +625,17 @@ $('pri').innerHTML='<option value="all">優先度：すべて（'+R.length+'）<
 $('pri').value=st.pri||'all';
 const inS=r=>(st.cat==='all'||r.c===st.cat)&&(st.pri==='all'||!st.pri||(st.pri==='hi')===r.p);
 
+let NUM=new Map(),TOT=0,shuffled=false;
+const renum=()=>{const s=R.filter(inS);NUM=new Map(s.map((r,k)=>[r.t,k+1]));TOT=s.length};
+const key=()=>st.cat+'|'+(st.pri||'all');
 let deck=[],i=0,flipped=false;
 const build=(shuffle)=>{
+  renum();shuffled=!!shuffle;
   deck=R.filter(r=>inS(r)&&(!st.only||!known.has(r.t)));
   if(shuffle){for(let j=deck.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[deck[j],deck[k]]=[deck[k],deck[j]]}}
-  i=0;show();
+  i=0;
+  if(!shuffle){const at=(st.at||{})[key()];if(at){const k=deck.findIndex(r=>NUM.get(r.t)>=at);if(k>=0)i=k}}
+  show();
 };
 const unflip=()=>{const c=$('card');c.classList.add('noanim');c.classList.remove('flip');void c.offsetWidth;c.classList.remove('noanim');flipped=false};
 const show=()=>{
@@ -634,15 +647,17 @@ const show=()=>{
   const kn=scope.filter(r=>known.has(r.t)).length;
   $('bar').style.width=(scope.length?kn/scope.length*100:0)+'%';
   $('ptxt').textContent=kn+' / '+scope.length+' 覚えた';
-  if(!has){$('pos').textContent='';return}
+  if(!has){$('posT').textContent='';return}
   if(i>=deck.length)i=0;
   const r=deck[i],a=st.dir==='a';
   $('fCat').textContent=$('bCat').textContent=C[r.c]+(r.p?'・重要':'');
-  $('fSide').textContent=a?'用語':'意味';$('bSide').textContent=a?'意味':'用語';
+  const n=NUM.get(r.t);
+  $('fSide').textContent='No.'+n+'・'+(a?'用語':'意味');$('bSide').textContent='No.'+n+'・'+(a?'意味':'用語');
   $('fTxt').textContent=a?r.t:r.m;$('fTxt').className='txt '+(a?'term':'mean');
   $('bTxt').textContent=a?r.m:r.t;$('bTxt').className='txt '+(a?'mean':'term');
   $('fMark').textContent=known.has(r.t)?'○ 覚えた':'';
-  $('pos').textContent=(i+1)+' / '+deck.length+' 枚目';
+  $('posT').textContent='No.'+n+' / '+TOT+(shuffled||deck.length!==TOT?'（'+(i+1)+' / '+deck.length+' 枚目）':'');
+  st.at=st.at||{};st.at[key()]=n;save();list();
 };
 const flip=()=>{if(!deck.length)return;flipped=!flipped;$('card').classList.toggle('flip',flipped)};
 const tap=()=>{if(!deck.length)return;if(flipped)go(1);else flip()};
@@ -654,6 +669,8 @@ const judge=ok=>{
   list();
 };
 $('card').addEventListener('click',()=>{if(!swiped)tap()});
+const jump=()=>{const v=parseInt($('jump').value,10);if(!v||!deck.length)return;let k=deck.findIndex(r=>NUM.get(r.t)===v);if(k<0&&!shuffled)k=deck.findIndex(r=>NUM.get(r.t)>=v);if(k<0)return;i=k;show();$('jump').value='';$('jump').blur();$('card').scrollIntoView({block:'center'})};
+$('jumpGo').onclick=jump;$('jump').addEventListener('keydown',e=>{if(e.key==='Enter')jump()});
 $('ok').onclick=()=>judge(true);$('ng').onclick=()=>judge(false);
 $('prev').onclick=()=>{if(flipped)flip();else go(-1)};$('next').onclick=tap;
 const setDir=d=>{st.dir=d;$('dirA').setAttribute('aria-pressed',d==='a');$('dirB').setAttribute('aria-pressed',d==='b');save();show();if(st.mode==='q'&&qd.length&&!$('qPlay').hidden)qShow()};
@@ -676,7 +693,8 @@ const list=()=>{
   const q=$('q').value.trim().toLowerCase();
   const rows=R.filter(r=>inS(r)&&(!q||(r.t+r.m).toLowerCase().includes(q)));
   $('cnt').textContent=rows.length+'語';
-  const li=r=>{const k=known.has(r.t);return '<li><button class="st'+(k?' on':'')+'" data-t="'+esc(r.t)+'" aria-label="'+esc(r.t)+'を'+(k?'未習得に戻す':'覚えたにする')+'">'+(k?'○':'')+'</button><div><h3>'+esc(r.t)+(r.p?'<em class="pb">重要</em>':'')+'<small>'+C[r.c]+'</small></h3><p>'+esc(r.m)+'</p></div></li>'};
+  const at=(st.at||{})[key()];
+  const li=r=>{const k=known.has(r.t);return '<li><button class="st'+(k?' on':'')+'" data-t="'+esc(r.t)+'" aria-label="'+esc(r.t)+'を'+(k?'未習得に戻す':'覚えたにする')+'">'+(k?'○':'')+'</button><div><h3><span class="no">'+NUM.get(r.t)+'</span>'+esc(r.t)+(r.p?'<em class="pb">重要</em>':'')+(NUM.get(r.t)===at?'<em class="here">ここまで</em>':'')+'<small>'+C[r.c]+'</small></h3><p>'+esc(r.m)+'</p></div></li>'};
   const grp=(t,a)=>a.length?'<li class="gh"><h3>'+t+'<small>'+a.length+'語・覚えた '+a.filter(r=>known.has(r.t)).length+'</small></h3></li>'+a.map(li).join(''):'';
   $('ul').innerHTML=st.pri==='all'||!st.pri?grp('優先度 高',rows.filter(r=>r.p))+grp('優先度 低',rows.filter(r=>!r.p)):rows.map(li).join('');
 };
@@ -698,7 +716,7 @@ const qShow=()=>{
   clearTimeout(qt);qdone=false;const r=qd[qi],a=st.dir==='a';
   let pool=R.filter(x=>x.c===r.c&&x.t!==r.t);if(pool.length<3)pool=R.filter(x=>x.t!==r.t);
   const ch=shuf([r,...shuf(pool).slice(0,3)]);
-  $('qCat').textContent=C[r.c]+(r.p?'・重要':'');$('qScore').textContent=qok+' 問正解';
+  $('qCat').textContent='No.'+NUM.get(r.t)+'・'+C[r.c]+(r.p?'・重要':'');$('qScore').textContent=qok+' 問正解';
   $('qTxt').textContent=a?r.t:r.m;$('qTxt').className='txt '+(a?'term':'mean');
   $('qHint').textContent=a?'意味を選んでください':'用語を選んでください';
   $('opts').innerHTML=ch.map((x,k)=>'<button class="opt'+(a?'':' term')+'" data-t="'+esc(x.t)+'"><i>'+'ABCD'[k]+'</i><span>'+esc(a?x.m:x.t)+'</span></button>').join('');

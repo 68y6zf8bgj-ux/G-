@@ -22,6 +22,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141414,#efece7);--sub:light-dark(#5d5952,#a7a29a);--card:light-dark(#ffffff,#24211e);--line:light-dark(#cfcac2,#3a3631);--acc:#c8371e;--ok:light-dark(#1f6b45,#5fbf8a);--chip:light-dark(#f4f2ee,#2c2925)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Schibsted Grotesk","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(18px,3vw,40px) max(4vw,14px);max-width:760px;margin:0 auto}
 button,select,input{font:inherit;color:inherit}
@@ -47,9 +48,13 @@ header p{margin:0;color:var(--sub);font-size:14px}
 </style>
 <header class="band" style="padding-bottom:0">
   <h1>G検定 単語カード</h1>
-  <p>› かカードのタップで 用語→意味→次の用語。‹ で1つ戻る。左右スワイプで判定。</p>
+  <p>カード：› かタップで 用語→意味→次へ。4択：選ぶと答え合わせ、正解なら自動で次へ。</p>
   <div class="prog"><div class="bar"><i id="bar"></i></div><span id="ptxt">0 / 0 覚えた</span></div>
   <div class="ctl">
+    <div class="seg mode" role="group" aria-label="モード" style="flex-basis:100%">
+      <button id="mCard" aria-pressed="true">単語カード</button>
+      <button id="mQuiz" aria-pressed="false">4択クイズ</button>
+    </div>
     <div class="seg" role="group" aria-label="出題の向き">
       <button id="dirA" aria-pressed="true">用語 → 意味</button>
       <button id="dirB" aria-pressed="false">意味 → 用語</button>
@@ -87,7 +92,7 @@ header p{margin:0;color:var(--sub);font-size:14px}
 #ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .pos{text-align:center;color:var(--sub);font-size:14px;margin-top:8px}
 </style>
-<section class="band" style="padding-top:16px">
+<section class="band" style="padding-top:16px" id="cardSec">
   <div class="stage">
     <button class="arw" id="prev" aria-label="戻る">‹</button><button class="arw" id="next" aria-label="意味・次へ">›</button>
     <div class="card" id="card" role="button" tabindex="0" aria-label="タップで裏返す・次へ">
@@ -117,6 +122,42 @@ li h3 small{font-weight:400;color:var(--sub);font-size:13px;margin-left:6px}
 li p{margin:3px 0 0;font-size:15px;color:var(--sub)}
 .cnt{color:var(--sub);font-size:14px;margin-top:8px}
 </style>
+<style>
+.qcard{background:var(--card);border-radius:18px;box-shadow:0 1px 0 var(--line),0 14px 30px -18px rgba(0,0,0,.45);padding:18px 20px;min-height:170px;display:flex;flex-direction:column;cursor:pointer}
+.qcard .txt{padding:10px 0}
+.opts{display:grid;gap:8px;margin-top:12px}
+.opt{text-align:left;min-height:56px;padding:12px 14px;border:1px solid var(--line);background:var(--card);border-radius:14px;font-size:15px;line-height:1.55;display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:start}
+.opt i{font-style:normal;font-weight:700;color:var(--sub)}
+.opt.term{font-size:18px;font-weight:700;align-items:center}
+.opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card))}
+.opt.ok i{color:var(--ok)}
+.opt.ng{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.opt.ng i{color:var(--acc)}
+.opt:disabled{color:inherit;cursor:default}
+.qfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;color:var(--sub);font-size:14px}
+#qNext{min-height:54px;padding:0 26px;border-radius:14px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-size:17px;font-weight:700;visibility:hidden}
+.res{background:var(--card);border-radius:18px;padding:28px 22px;text-align:center}
+.res .big{font-size:clamp(40px,10vw,56px);font-weight:700;line-height:1.1;margin:6px 0}
+.res .acts{display:grid;gap:8px;margin-top:18px}
+.res button{min-height:52px;border-radius:14px;border:1px solid var(--line);background:var(--bg);font-size:16px;font-weight:700}
+.res button.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.wl{text-align:left;margin:16px 0 0;border-top:1px solid var(--line)}
+</style>
+<section class="band" style="padding-top:16px" id="quizSec" hidden>
+  <div id="qPlay">
+    <div class="qcard" id="qcard"><div class="meta"><b id="qCat"></b><span id="qScore"></span></div><div class="txt" id="qTxt"></div><div class="hint" id="qHint">答えを選んでください</div></div>
+    <div class="opts" id="opts"></div>
+    <div class="qfoot"><span id="qPos"></span><button id="qNext">次へ ›</button></div>
+  </div>
+  <div class="res" id="qRes" hidden>
+    <p style="margin:0;color:var(--sub)">結果</p>
+    <div class="big" id="rScore"></div>
+    <p style="margin:0;color:var(--sub)" id="rRate"></p>
+    <div class="acts"><button class="pri" id="rWrong">間違えた問題だけもう一度</button><button id="rAgain">新しく出題する</button></div>
+    <ul class="wl" id="rList"></ul>
+  </div>
+</section>
+
 <section class="band list">
   <h2>用語一覧</h2>
   <div class="lhead"><input id="q" type="search" placeholder="用語・意味で検索" aria-label="用語を検索"><button class="reset" id="reset">記録をリセット</button></div>
@@ -605,10 +646,10 @@ const judge=ok=>{
 $('card').addEventListener('click',()=>{if(!swiped)tap()});
 $('ok').onclick=()=>judge(true);$('ng').onclick=()=>judge(false);
 $('prev').onclick=()=>{if(flipped)flip();else go(-1)};$('next').onclick=tap;
-const setDir=d=>{st.dir=d;$('dirA').setAttribute('aria-pressed',d==='a');$('dirB').setAttribute('aria-pressed',d==='b');save();show()};
+const setDir=d=>{st.dir=d;$('dirA').setAttribute('aria-pressed',d==='a');$('dirB').setAttribute('aria-pressed',d==='b');save();show();if(st.mode==='q'&&qd.length&&!$('qPlay').hidden)qShow()};
 $('dirA').onclick=()=>setDir('a');$('dirB').onclick=()=>setDir('b');
-$('cat').onchange=e=>{st.cat=e.target.value;save();build(false);list()};
-$('onlyNew').onclick=()=>{st.only=!st.only;$('onlyNew').setAttribute('aria-pressed',st.only);save();build(false)};
+$('cat').onchange=e=>{st.cat=e.target.value;save();build(false);list();if(st.mode==='q')qStart()};
+$('onlyNew').onclick=()=>{st.only=!st.only;$('onlyNew').setAttribute('aria-pressed',st.only);save();build(false);if(st.mode==='q')qStart()};
 $('shuf').onclick=()=>build(true);
 document.addEventListener('keydown',e=>{
   if(e.target.matches('input,select'))return;
@@ -631,8 +672,47 @@ $('q').addEventListener('input',list);
 const rs=$('reset');let armed=false;
 rs.onclick=()=>{if(!armed){armed=true;rs.textContent='もう一度押すとリセット';rs.style.color='var(--acc)';setTimeout(()=>{armed=false;rs.textContent='記録をリセット';rs.style.color=''},3000);return}known.clear();save();armed=false;rs.textContent='記録をリセット';rs.style.color='';build(false);list()};
 
+const Q=20;let qd=[],qi=0,qok=0,qwrong=[],qdone=false,qt=null;
+const shuf=a=>{a=a.slice();for(let j=a.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[a[j],a[k]]=[a[k],a[j]]}return a};
+const qStart=src=>{
+  const pool=src||R.filter(r=>(st.cat==='all'||r.c===st.cat)&&(!st.only||!known.has(r.t)));
+  qd=src?shuf(src):shuf(pool).slice(0,Q);qi=0;qok=0;qwrong=[];
+  $('qRes').hidden=true;$('qPlay').hidden=false;
+  if(!qd.length){$('qTxt').textContent='出題できる用語がありません。「未習得のみ」を外すか、カテゴリを変えてください。';$('qTxt').className='txt mean';$('opts').innerHTML='';$('qPos').textContent='';$('qScore').textContent='';return}
+  qShow();
+};
+const qShow=()=>{
+  clearTimeout(qt);qdone=false;const r=qd[qi],a=st.dir==='a';
+  let pool=R.filter(x=>x.c===r.c&&x.t!==r.t);if(pool.length<3)pool=R.filter(x=>x.t!==r.t);
+  const ch=shuf([r,...shuf(pool).slice(0,3)]);
+  $('qCat').textContent=C[r.c];$('qScore').textContent=qok+' 問正解';
+  $('qTxt').textContent=a?r.t:r.m;$('qTxt').className='txt '+(a?'term':'mean');
+  $('qHint').textContent=a?'意味を選んでください':'用語を選んでください';
+  $('opts').innerHTML=ch.map((x,k)=>'<button class="opt'+(a?'':' term')+'" data-t="'+esc(x.t)+'"><i>'+'ABCD'[k]+'</i><span>'+esc(a?x.m:x.t)+'</span></button>').join('');
+  $('qPos').textContent=(qi+1)+' / '+qd.length+' 問目';$('qNext').style.visibility='hidden';
+};
+const qAns=b=>{
+  if(qdone)return;qdone=true;const r=qd[qi],good=b.dataset.t===r.t;
+  for(const o of $('opts').children){o.disabled=true;if(o.dataset.t===r.t)o.classList.add('ok')}
+  if(good){qok++;$('qHint').textContent='正解！'}else{b.classList.add('ng');qwrong.push(r);known.delete(r.t);save();list();$('qHint').textContent='不正解… 正しい答えは緑'}
+  $('qScore').textContent=qok+' 問正解';$('qNext').style.visibility='visible';
+  if(good)qt=setTimeout(qNextQ,800);
+};
+const qNextQ=()=>{if(!qdone)return;clearTimeout(qt);if(++qi<qd.length)return qShow();qEnd()};
+const qEnd=()=>{
+  $('qPlay').hidden=true;$('qRes').hidden=false;
+  $('rScore').textContent=qok+' / '+qd.length;$('rRate').textContent='正答率 '+Math.round(qok/qd.length*100)+'%';
+  $('rWrong').hidden=!qwrong.length;
+  $('rList').innerHTML=qwrong.map(r=>'<li style="grid-template-columns:1fr"><div><h3>'+esc(r.t)+'</h3><p>'+esc(r.m)+'</p></div></li>').join('');
+};
+$('opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b)qAns(b)});
+$('qNext').onclick=qNextQ;$('qcard').onclick=qNextQ;
+const top=()=>$('quizSec').scrollIntoView({block:'start'});
+$('rWrong').onclick=()=>{qStart(qwrong.slice());top()};$('rAgain').onclick=()=>{qStart();top()};
+const setMode=m=>{st.mode=m;$('mCard').setAttribute('aria-pressed',m!=='q');$('mQuiz').setAttribute('aria-pressed',m==='q');$('cardSec').hidden=m==='q';$('quizSec').hidden=m!=='q';$('shuf').hidden=m==='q';save();if(m==='q')qStart()};
+$('mCard').onclick=()=>setMode('c');$('mQuiz').onclick=()=>setMode('q');
 setDir(st.dir);$('onlyNew').setAttribute('aria-pressed',st.only);
-build(false);list();
+build(false);list();setMode(st.mode||'c');
 }
 </script>
 </body>

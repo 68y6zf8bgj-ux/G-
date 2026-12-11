@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="G検定カード">
+<meta name="theme-color" content="#e7e4df">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>G検定 単語カード</title>
+<meta name="claude:search" content="G検定（JDLA ジェネラリスト検定）の頻出用語を覚えるための単語カードアプリ。表に用語、裏に意味が書かれたカードをタップでめくり、用語から意味・意味から用語のどちら向きでも出題できる。覚えた／まだを記録し、カテゴリ絞り込み・シャッフル・未習得のみ・一覧検索ができる。紙の単語帳のような見た目。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* VOICE: 静かで実直な学習道具。毎日開く道具として邪魔をしない
+   IDEA: リングで綴じた紙の単語カード（単語帳）
+   PICTURE: 画面中央の大きな1枚のカード。タップで裏返る
+   COLOUR and TYPE: stone地・白カード・黒文字・brick赤のアクセント / Schibsted Grotesk + Noto Sans JP
+   LAYOUT: 上に操作、中央にカード、下に判定ボタン、その下に一覧 */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141414,#efece7);--sub:light-dark(#5d5952,#a7a29a);--card:light-dark(#ffffff,#24211e);--line:light-dark(#cfcac2,#3a3631);--acc:#c8371e;--ok:light-dark(#1f6b45,#5fbf8a);--chip:light-dark(#f4f2ee,#2c2925)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Schibsted Grotesk","Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,14px);max-width:760px;margin:0 auto}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header h1{font-size:clamp(26px,6vw,36px);line-height:1.1;margin:0 0 4px;font-weight:700;text-wrap:balance}
+header p{margin:0;color:var(--sub);font-size:14px}
+.prog{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:14px;color:var(--sub);white-space:nowrap}
+.bar{flex:1;height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ok);transition:width .3s}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;flex:1 1 260px}
+.seg button{flex:1;min-height:40px;border:0;background:none;border-radius:9px;font-size:15px;font-weight:500}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ctl select,.tog,.sh{min-height:46px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 12px;font-size:16px}
+.ctl select{flex:1 1 160px}
+.tog[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:700}
+</style>
+<header class="band" style="padding-bottom:0">
+  <h1>G検定 単語カード</h1>
+  <p>› かカードのタップで 用語→意味→次の用語。‹ で1つ戻る。左右スワイプで判定。</p>
+  <div class="prog"><div class="bar"><i id="bar"></i></div><span id="ptxt">0 / 0 覚えた</span></div>
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="出題の向き">
+      <button id="dirA" aria-pressed="true">用語 → 意味</button>
+      <button id="dirB" aria-pressed="false">意味 → 用語</button>
+    </div>
+    <select id="cat" aria-label="カテゴリ"></select>
+    <button class="tog" id="onlyNew" aria-pressed="false">未習得のみ</button>
+    <button class="sh" id="shuf">シャッフル</button>
+  </div>
+</header>
+
+<style>
+.stage{perspective:1400px;margin-top:4px;position:relative}
+.arw{position:absolute;top:50%;z-index:2;width:48px;height:64px;margin-top:-32px;border:0;background:none;font-size:34px;line-height:1;color:var(--sub);display:grid;place-items:center;opacity:.8}
+.arw:active{color:var(--acc)}
+#prev{left:0}#next{right:0}
+.card{position:relative;width:100%;height:clamp(280px,52vh,420px);transform-style:preserve-3d;transition:transform .45s cubic-bezier(.3,.7,.3,1);cursor:pointer;border:0;padding:0;background:none;display:block}
+.card.flip{transform:rotateY(180deg)}
+.card.noanim{transition:none}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border-radius:18px;box-shadow:0 1px 0 var(--line),0 14px 30px -18px rgba(0,0,0,.45);display:flex;flex-direction:column;padding:22px 48px 18px 56px;overflow:hidden}
+.face::before{content:"";position:absolute;left:16px;top:22px;width:18px;height:18px;margin-top:-9px;border-radius:50%;background:var(--bg);box-shadow:inset 0 2px 3px rgba(0,0,0,.25)}
+.face::after{content:"";position:absolute;left:40px;top:0;bottom:0;border-left:2px solid color-mix(in srgb,var(--acc) 35%,transparent)}
+.back{transform:rotateY(180deg)}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--sub)}
+.meta b{font-weight:500;background:var(--chip);padding:2px 9px;border-radius:20px}
+.txt{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;overflow:auto;padding:8px 0}
+.txt.term{font-size:clamp(26px,6.5vw,40px);font-weight:700;line-height:1.25;text-wrap:balance}
+.txt.mean{font-size:clamp(16px,3.6vw,19px);line-height:1.75;text-align:left;justify-content:flex-start}
+.hint{font-size:13px;color:var(--sub);text-align:center}
+.back .hint{color:var(--acc)}
+.mark{position:absolute;right:16px;top:14px;font-size:13px;font-weight:700;color:var(--ok)}
+.empty{height:clamp(280px,52vh,420px);display:none;place-items:center;text-align:center;background:var(--card);border-radius:18px;color:var(--sub);padding:24px}
+.judge{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.judge button{min-height:54px;border-radius:14px;border:1px solid var(--line);background:var(--card);font-size:17px;font-weight:700}
+#ng{color:var(--acc);border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}
+#ok{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.pos{text-align:center;color:var(--sub);font-size:14px;margin-top:8px}
+</style>
+<section class="band" style="padding-top:16px">
+  <div class="stage">
+    <button class="arw" id="prev" aria-label="戻る">‹</button><button class="arw" id="next" aria-label="意味・次へ">›</button>
+    <div class="card" id="card" role="button" tabindex="0" aria-label="タップで裏返す・次へ">
+      <div class="face front"><div class="meta"><b id="fCat"></b><span id="fSide"></span></div><span class="mark" id="fMark"></span><div class="txt" id="fTxt"></div><div class="hint">タップでめくる</div></div>
+      <div class="face back"><div class="meta"><b id="bCat"></b><span id="bSide"></span></div><div class="txt" id="bTxt"></div><div class="hint">タップで次へ</div></div>
+    </div>
+    <div class="empty" id="empty"><div><p style="font-size:20px;color:var(--ink);font-weight:700;margin:0 0 6px">このセットは全部覚えました</p><p style="margin:0">「未習得のみ」を外すか、カテゴリを変えてください。</p></div></div>
+  </div>
+  <div class="judge">
+    <button id="ng">× まだ</button>
+    <button id="ok">○ 覚えた</button>
+  </div>
+  <div class="pos" id="pos"></div>
+</section>
+
+<style>
+.list h2{font-size:22px;margin:0 0 10px}
+.lhead{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.lhead input{flex:1 1 220px;min-height:46px;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:0 14px;font-size:16px}
+.reset{min-height:46px;border:1px solid var(--line);background:none;border-radius:12px;padding:0 14px;font-size:14px;color:var(--sub)}
+ul{list-style:none;padding:0;margin:14px 0 0;border-top:1px solid var(--line)}
+li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+li .st{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:700;color:var(--sub)}
+li .st.on{background:var(--ok);border-color:var(--ok);color:#fff}
+li h3{margin:0;font-size:17px;line-height:1.35}
+li h3 small{font-weight:400;color:var(--sub);font-size:13px;margin-left:6px}
+li p{margin:3px 0 0;font-size:15px;color:var(--sub)}
+.cnt{color:var(--sub);font-size:14px;margin-top:8px}
+</style>
+<section class="band list">
+  <h2>用語一覧</h2>
+  <div class="lhead"><input id="q" type="search" placeholder="用語・意味で検索" aria-label="用語を検索"><button class="reset" id="reset">記録をリセット</button></div>
+  <div class="cnt" id="cnt"></div>
+  <ul id="ul"></ul>
+</section>
+
+<script>
+{
+const C={h:"AIの歴史・概要",m:"機械学習",d:"ディープラーニング基礎",t:"DLの手法",g:"生成AI",p:"AIプロジェクト・データ",s:"数学・統計",l:"法律・倫理"};
+const R=`h|チューリングテスト|人間の審査員が対話相手を機械と見分けられなければ、その機械は知能を持つとみなすテスト。アラン・チューリングが1950年に提案。
+h|ダートマス会議|1956年の研究会。ジョン・マッカーシーが「人工知能（Artificial Intelligence）」という言葉を初めて使った。
+h|第1次AIブーム|1950〜60年代。「推論・探索」が中心。迷路やパズルなどのトイ・プロブレムは解けたが、現実の複雑な問題は解けず終息。
+h|第2次AIブーム|1980年代。「知識表現」が中心。専門家の知識をルール化したエキスパートシステムが流行したが、知識獲得のボトルネックで停滞。
+h|第3次AIブーム|2000年代〜。ビッグデータと機械学習・ディープラーニングが中心。2012年のILSVRCでのAlexNetの圧勝が象徴。
+h|トイ・プロブレム|迷路・パズル・ハノイの塔など、ルールとゴールが明確な単純化された問題。第1次ブームのAIが得意とした。
+h|探索木|問題の状態を枝分かれする木構造で表し、解にたどり着く経路を探す方法。
+h|幅優先探索|探索木の浅い階層から順にすべて調べる方法。最短経路が見つかるがメモリを多く使う。
+h|深さ優先探索|1つの枝を行き止まりまで深く進み、だめなら戻って別の枝を調べる方法。メモリは少ないが最短とは限らない。
+h|ミニマックス法|ゲーム木で、自分の番は評価値が最大、相手の番は最小になる手を選ぶと仮定して最善手を求める方法。
+h|αβ法|ミニマックス法で、結果に影響しない枝を途中で打ち切る（枝刈り）ことで探索を効率化する方法。
+h|モンテカルロ法|ランダムに最後まで打つシミュレーション（プレイアウト）を多数行い、勝率で手を評価する方法。囲碁AIで有効だった。
+h|STRIPS|前提条件・行動・結果の3つで行動計画（プランニング）を記述する手法。
+h|SHRDLU|テリー・ウィノグラードが開発。積み木の世界を英語の指示で操作できたプログラム。
+h|ELIZA|1966年にワイゼンバウムが作った対話プログラム。パターンマッチで精神療法士のように応答した。人工無脳の元祖。
+h|イライザ効果|機械の単純な応答に、人間が知性や感情を感じてしまう現象。
+h|エキスパートシステム|専門家の知識をIf-Thenルールで蓄え、専門家のように推論するシステム。
+h|MYCIN|1970年代にスタンフォード大学で開発された、血液の感染症を診断し抗生物質を推薦するエキスパートシステム。
+h|DENDRAL|1960年代に開発された、質量分析データから有機化合物の構造を推定するエキスパートシステム。
+h|知識獲得のボトルネック|専門家の暗黙的な知識をルールとして取り出し、大量に書き続けることが難しいという問題。
+h|セマンティックネットワーク|概念をノード、関係（is-a、part-ofなど）をリンクで表すネットワーク型の知識表現。
+h|オントロジー|知識を記述する際の概念・用語・関係を体系的に定義したもの。ヘビーウェイトとライトウェイトの2種類がある。
+h|is-a関係|「AはBの一種」という上位・下位の関係。推移律が成り立つ。
+h|part-of関係|「AはBの一部」という全体・部分の関係。推移律が成り立つとは限らない。
+h|Cycプロジェクト|1984年開始。人間の一般常識をすべて記述しようとした長期プロジェクト。
+h|ワトソン|IBMの質問応答システム。2011年にアメリカのクイズ番組「Jeopardy!」で人間のチャンピオンに勝利。
+h|東ロボくん|国立情報学研究所の「ロボットは東大に入れるか」プロジェクト。読解力の壁で2016年に東大合格を断念。
+h|フレーム問題|有限の処理能力しかないAIが、今の課題に関係あることだけを選び出すのが難しいという問題。マッカーシーとヘイズが提起。
+h|シンボルグラウンディング問題|記号（言葉）とそれが指す実世界の意味を結びつけられないという問題。スティーブン・ハルナッドが提起。
+h|中国語の部屋|ジョン・サールの思考実験。記号を規則どおり操作できても意味を理解しているとは言えないと主張。強いAIへの反論。
+h|強いAI・弱いAI|ジョン・サールの区分。強いAIは本当に心や意識を持つAI、弱いAIは知的にふるまうだけの道具としてのAI。
+h|シンギュラリティ|技術的特異点。AIが自分より賢いAIを作れるようになり、技術が爆発的に進む時点。カーツワイルは2045年と予測。
+h|AI効果|AIで実現された技術が、仕組みがわかると「それは知能ではない」とみなされてしまう現象。
+h|モラベックのパラドックス|高度な推論は計算機に簡単だが、幼児でもできる知覚や運動はAIには難しいという逆説。
+h|次元の呪い|特徴量の次元が増えると、必要なデータ量や計算量が指数的に増え、学習が難しくなる問題。
+h|ノーフリーランチ定理|あらゆる問題で常に最も性能が良い万能のアルゴリズムは存在しないという定理。
+h|みにくいアヒルの子定理|何らかの基準や重み付けがなければ、どの2つの対象も同じくらい似ているとしか言えないという定理。
+h|ILSVRC|大規模画像認識コンペ（ImageNetを使用）。2012年にAlexNetが圧勝し、ディープラーニングが注目された。
+m|教師あり学習|入力と正解ラベルの組からなるデータで学習する方法。回帰と分類に大別される。
+m|教師なし学習|正解ラベルのないデータから構造やパターンを見つける方法。クラスタリングや次元削減など。
+m|強化学習|エージェントが環境の中で行動し、得られる報酬の合計が最大になるような行動（方策）を試行錯誤で学ぶ方法。
+m|半教師あり学習|少量のラベル付きデータと大量のラベルなしデータを組み合わせて学習する方法。
+m|自己教師あり学習|データ自体から疑似的な正解を作って学習する方法。文の一部を隠して当てるBERTの事前学習などが代表例。
+m|回帰|売上や気温など、連続する数値を予測するタスク。
+m|分類|画像が犬か猫かなど、データをあらかじめ決めたカテゴリに振り分けるタスク。
+m|線形回帰|入力と出力の関係を直線（または平面）で表して数値を予測する手法。
+m|ロジスティック回帰|シグモイド関数で出力を0〜1の確率にし、2クラス分類を行う手法。名前は回帰だが分類に使う。
+m|サポートベクターマシン|クラス間の境界から最も近いデータ（サポートベクター）までの距離＝マージンを最大化する分類手法。
+m|カーネルトリック|データを高次元空間に写したのと同じ計算を、実際に写さず効率的に行う工夫。SVMで非線形分類を可能にする。
+m|決定木|条件分岐を木構造で繰り返してデータを分類・回帰する手法。結果の解釈がしやすい。
+m|アンサンブル学習|複数のモデルを組み合わせて、単体より高い性能を得る方法。バギングやブースティングなど。
+m|バギング|データを復元抽出で分けて複数モデルを並列に学習させ、多数決や平均で結果を出す方法。
+m|ブースティング|前のモデルが間違えたデータを重視して次のモデルを順番に学習させる方法。AdaBoost、勾配ブースティングなど。
+m|ランダムフォレスト|バギングに加え、特徴量もランダムに選んで作った多数の決定木の多数決で予測する手法。
+m|k近傍法|新しいデータに近いk個の学習データの多数決でクラスを決める分類手法。
+m|k-means法|データをk個のクラスタに分ける教師なし学習。重心の計算と割り当てを繰り返す。
+m|階層的クラスタリング|近いデータ同士を順にまとめていき、樹形図（デンドログラム）で表すクラスタリング手法。
+m|主成分分析|相関のある多数の特徴量を、情報をできるだけ保ったまま少数の無相関な成分（主成分）にまとめる次元削減手法。PCA。
+m|t-SNE|高次元データを2〜3次元に落として可視化するのに使われる次元削減手法。
+m|協調フィルタリング|似た好みのユーザーの行動履歴をもとにおすすめを行うレコメンド手法。新規ユーザーに弱い（コールドスタート問題）。
+m|コンテンツベースフィルタリング|アイテム自体の特徴をもとに、ユーザーが好んだものと似たアイテムを推薦する手法。
+m|トピックモデル|文書が複数のトピックから生成されると考え、各文書のトピック構成を推定する手法。代表例はLDA。
+m|バンディットアルゴリズム|「活用（今最良の選択）」と「探索（他の選択を試す）」のバランスを取りながら報酬を最大化する手法。ε-greedy、UCBなど。
+m|マルコフ決定過程|次の状態が現在の状態と行動だけで決まる（マルコフ性）と仮定した、強化学習の基本的な枠組み。
+m|Q学習|状態と行動の組の価値（Q値）を更新していき、最適な行動を学ぶ強化学習の手法。
+m|過学習|学習データに合わせすぎて、未知のデータに対する性能（汎化性能）が下がる状態。オーバーフィッティング。
+m|汎化性能|学習に使っていない未知のデータに対してもうまく予測できる能力。
+m|正則化|損失関数にパラメータの大きさへのペナルティを加え、モデルが複雑になりすぎて過学習するのを防ぐ方法。
+m|L1正則化|パラメータの絶対値の和をペナルティにする正則化。不要な重みが0になりやすく、特徴量選択の効果がある。Lasso。
+m|L2正則化|パラメータの二乗和をペナルティにする正則化。重みを全体的に小さくする。Ridge。
+m|ホールドアウト法|データを学習用とテスト用に一度だけ分けて評価する方法。
+m|交差検証|データをk個に分け、テスト用を入れ替えながらk回学習・評価して平均を取る方法。k分割交差検証。
+m|混同行列|予測と実際の組合せを、真陽性・偽陽性・偽陰性・真陰性の4つに分けて表した表。
+m|正解率|全データのうち予測が当たった割合。Accuracy。クラスの偏りが大きいと当てにならない。
+m|適合率|陽性と予測したもののうち、実際に陽性だった割合。Precision。誤検知を減らしたいときに重視。
+m|再現率|実際の陽性のうち、正しく陽性と予測できた割合。Recall。見逃しを減らしたいときに重視。
+m|F値|適合率と再現率の調和平均。両者のバランスを見る指標。
+m|ROC曲線とAUC|しきい値を変えたときの偽陽性率と真陽性率の関係を描いた曲線がROC曲線、その下の面積がAUC。1に近いほど良い。
+m|特徴量エンジニアリング|予測に役立つように、元データから特徴量を作ったり加工したりすること。
+m|ワンホットエンコーディング|カテゴリ変数を、該当する列だけ1で他は0のベクトルに変換する方法。
+m|正規化と標準化|正規化は値を0〜1などの範囲にそろえること。標準化は平均0・分散1にそろえること。
+m|バイアスとバリアンス|バイアスは予測の偏り（単純すぎによる誤差）、バリアンスはばらつき（複雑すぎによる誤差）。両者はトレードオフの関係。
+d|単純パーセプトロン|入力に重みを掛けて足し合わせ、しきい値で0か1を出力する最も単純なニューラルネット。線形分離可能な問題しか解けない。
+d|多層パーセプトロン|入力層と出力層の間に隠れ層を持つニューラルネット。非線形な問題も解ける。
+d|活性化関数|ニューロンの出力を決める関数。非線形な関数を使うことで、ネットワークが複雑な関係を表現できる。
+d|シグモイド関数|出力を0〜1に収めるS字型の活性化関数。微分の最大値が0.25と小さく、層が深いと勾配消失が起きやすい。
+d|tanh関数|出力を-1〜1に収める活性化関数。微分の最大値は1でシグモイドより勾配消失が起きにくい。
+d|ReLU|入力が0以下なら0、正ならそのまま出力する活性化関数。勾配消失が起きにくく広く使われる。
+d|Leaky ReLU|入力が負のときもわずかな傾きを持たせたReLUの改良版。
+d|ソフトマックス関数|出力の合計が1になるよう変換し、各クラスの確率として扱えるようにする関数。多クラス分類の出力層で使う。
+d|誤差逆伝播法|出力の誤差を出力層から入力層へ逆向きに伝え、連鎖律で各重みの勾配を効率よく計算する方法。
+d|勾配消失問題|層を深くすると、逆伝播で勾配がどんどん小さくなり、入力層に近い層の学習が進まなくなる問題。
+d|勾配降下法|損失関数の勾配（傾き）の逆方向にパラメータを少しずつ動かし、損失を最小化する方法。
+d|確率的勾配降下法|データを1つずつ、または少数（ミニバッチ）ずつランダムに選んで勾配を計算し更新する方法。SGD。
+d|学習率|勾配降下法で、1回の更新でパラメータをどれだけ動かすかを決めるハイパーパラメータ。大きすぎると発散、小さすぎると遅い。
+d|エポック|学習データ全体を1回使い切ることを1エポックという。
+d|イテレーション|パラメータを1回更新すること。1エポックのイテレーション数＝データ数÷バッチサイズ。
+d|局所最適解|周りの範囲では最小だが、全体で最小（大域最適解）ではない解。
+d|鞍点|ある方向では極小、別の方向では極大になっている点。勾配が0になり学習が停滞しやすい（プラトー）。
+d|モメンタム|過去の更新の勢い（慣性）を加えて、振動を抑えながら速く収束させる最適化手法。
+d|AdaGrad|よく更新されたパラメータほど学習率を小さくする最適化手法。学習率が小さくなりすぎる欠点がある。
+d|RMSprop|AdaGradの改良版。過去の勾配を指数移動平均で扱い、学習率が極端に小さくなるのを防ぐ。
+d|Adam|モメンタムとRMSpropの考え方を組み合わせた最適化手法。広く使われる。
+d|ドロップアウト|学習時にニューロンをランダムに無効化し、過学習を防ぐ方法。アンサンブル学習に近い効果がある。
+d|早期終了|検証データの誤差が下がらなくなった時点で学習を打ち切り、過学習を防ぐ方法。Early Stopping。
+d|バッチ正規化|ミニバッチごとに各層への入力を平均0・分散1に正規化し、学習を安定・高速化する方法。
+d|レイヤー正規化|データ1つごとに、その層の全ユニットで正規化する方法。Transformerで使われる。
+d|重みの初期値|Xavierの初期値（シグモイドやtanh向け）やHeの初期値（ReLU向け）など、学習を進めやすくする初期値の決め方。
+d|損失関数|予測と正解のずれを数値で表す関数。学習ではこれを最小化する。誤差関数とも。
+d|平均二乗誤差|予測と正解の差を二乗して平均したもの。主に回帰で使う損失関数。MSE。
+d|交差エントロピー誤差|予測確率と正解ラベルの分布のずれを表す損失関数。主に分類で使う。
+d|ハイパーパラメータ|学習率や層の数など、学習前に人が決める設定値。学習で自動的に決まるパラメータとは別。
+d|グリッドサーチ|ハイパーパラメータの候補をすべて組み合わせて試し、最良のものを探す方法。ランダムサーチは候補をランダムに試す。
+d|オートエンコーダ|入力と同じものを出力するよう学習し、中間層で入力の特徴を圧縮して表すネットワーク。次元削減に使える。
+d|積層オートエンコーダ|オートエンコーダを1層ずつ順に学習させて積み重ねる方法。ヒントンが提唱した事前学習に使われた。
+d|事前学習|本番のタスクの前に、大量のデータで汎用的な特徴を学習しておくこと。
+d|ファインチューニング|事前学習済みモデルの重みを、目的のタスクのデータで追加学習して微調整すること。
+d|転移学習|あるタスクで学習済みのモデルを別のタスクに流用すること。少ないデータでも高い性能が出やすい。
+d|二重降下現象|モデルを大きくしたり学習を続けたりすると、誤差がいったん悪化した後に再び改善する現象。
+d|蒸留|大きな教師モデルの出力をまねるように、小さな生徒モデルを学習させる圧縮手法。
+d|量子化|重みなどの数値をより少ないビット数で表し、モデルを軽量・高速にする方法。
+d|プルーニング|重要度の低い重みやニューロンを削除してモデルを軽くする方法。枝刈り。
+d|GPU|大量の単純な計算を並列に処理できるプロセッサ。もとは画像処理用で、ディープラーニングの学習に広く使われる。GPGPU。
+d|TPU|Googleが開発した、テンソル計算（機械学習）に特化したプロセッサ。
+t|CNN|畳み込みニューラルネットワーク。畳み込み層とプーリング層で画像の局所的な特徴をとらえる。画像認識の基本。
+t|畳み込み層|フィルタ（カーネル）を画像上でずらしながら掛け合わせ、エッジなどの特徴を取り出す層。
+t|プーリング層|領域内の最大値（Maxプーリング）や平均値を取り、特徴マップを縮小する層。位置のずれに強くなる。学習するパラメータはない。
+t|ストライド|畳み込みやプーリングでフィルタをずらす間隔。
+t|パディング|入力画像の周りを0などで埋めること。出力サイズを保ったり端の情報を活かしたりできる。
+t|ネオコグニトロン|福島邦彦が提案した、CNNの原型とされるモデル。S細胞とC細胞の層を持つ。
+t|LeNet|ヤン・ルカンが開発した初期のCNN。手書き数字の認識に使われた。
+t|AlexNet|2012年のILSVRCで圧勝したCNN。ReLUやドロップアウトを採用。第3次ブームのきっかけ。
+t|VGG|3×3の小さなフィルタを重ねて層を深くしたCNN。構造がシンプル。
+t|GoogLeNet|複数サイズのフィルタを並列に使うInceptionモジュールを持つCNN。2014年ILSVRC優勝。
+t|ResNet|層をまたいで入力を足し合わせるスキップ結合（残差接続）を導入したCNN。100層を超える深いネットワークを学習可能にした。
+t|EfficientNet|ネットワークの深さ・幅・解像度をバランスよく拡大（複合スケーリング）して効率よく高精度を出すCNN。
+t|MobileNet|Depthwise Separable Convolutionで計算量を減らした、スマホなど向けの軽量CNN。
+t|データ拡張|画像の反転・回転・切り抜き・色変更などで学習データを水増しし、汎化性能を上げる方法。Data Augmentation。
+t|物体検出|画像の中の物体の位置（バウンディングボックス）と種類を推定するタスク。
+t|R-CNN|候補領域を切り出してCNNで分類する2段階の物体検出手法。Fast R-CNN、Faster R-CNNで高速化された。
+t|YOLO|画像全体を一度に見て、物体の位置と種類を同時に予測する1段階の高速な物体検出手法。
+t|SSD|複数の大きさの特徴マップを使い、1段階で様々なサイズの物体を検出する手法。
+t|セマンティックセグメンテーション|画像の全画素をクラスに分類するタスク。同じクラスの物体同士は区別しない。
+t|インスタンスセグメンテーション|物体ごとに画素単位で領域を分けるタスク。同じクラスでも個体を区別する。代表例はMask R-CNN。
+t|パノプティックセグメンテーション|セマンティックとインスタンスの両方を組み合わせ、背景も物体も画素単位で分けるタスク。
+t|FCN|全結合層を使わず、すべて畳み込み層で構成したセマンティックセグメンテーション用のネットワーク。
+t|U-Net|エンコーダとデコーダを対応する層どうしでつないだU字型のネットワーク。医療画像のセグメンテーションで有名。
+t|OpenPose|画像から複数人の関節位置を検出し、姿勢を推定する手法。
+t|RNN|再帰型ニューラルネットワーク。前の時刻の情報を次に引き継ぎ、文章や音声などの時系列データを扱う。
+t|BPTT|RNNを時間方向に展開して誤差逆伝播法を適用する学習方法。
+t|LSTM|入力ゲート・出力ゲート・忘却ゲートとセルを持つRNN。長期の依存関係を学習でき、勾配消失を抑える。
+t|GRU|LSTMを簡略化し、リセットゲートと更新ゲートの2つにしたRNN。
+t|双方向RNN|過去から未来、未来から過去の両方向の情報を使うRNN。
+t|Seq2Seq|エンコーダで入力系列を圧縮し、デコーダで別の系列を出力するモデル。機械翻訳などに使う。
+t|Attention|出力の各時点で、入力のどの部分に注目すべきかを重み付けする仕組み。
+t|Transformer|2017年の論文「Attention Is All You Need」で提案。RNNを使わずAttentionだけで構成し、並列計算が可能。LLMの基盤。
+t|Self-Attention|同じ系列内の単語どうしの関連度を計算する仕組み。Query・Key・Valueを使う。
+t|Multi-Head Attention|Attentionを複数並列に計算し、異なる観点の関係を同時にとらえる仕組み。
+t|位置エンコーディング|語順の情報を持たないTransformerに、単語の位置情報を加える仕組み。
+t|word2vec|単語を意味を反映したベクトルで表す手法。周辺語から中心語を予測するCBOWと、その逆のスキップグラムがある。
+t|分散表現|単語などを低次元の実数ベクトルで表すこと。意味の近い単語は近いベクトルになる。単語埋め込み。
+t|BERT|Googleが2018年に発表した、Transformerのエンコーダを使う言語モデル。双方向の文脈を学習。事前学習はMLMとNSP。
+t|GPT|OpenAIの、Transformerのデコーダを使う言語モデル。次の単語を予測する形で大量のテキストを事前学習する。
+t|ViT|Vision Transformer。画像をパッチに分割して単語のように扱い、Transformerで画像認識を行うモデル。
+t|CLIP|画像とテキストの組を大量に学習し、両者を同じベクトル空間で対応づけたモデル。ゼロショット画像分類が可能。
+t|GAN|敵対的生成ネットワーク。本物そっくりのデータを作る生成器と、本物か偽物かを見分ける識別器を競わせて学習する。
+t|DCGAN|GANに畳み込み層を取り入れ、高品質な画像生成を可能にしたモデル。
+t|CycleGAN|対になるデータがなくても、馬→シマウマのように画像のスタイルを変換できるGAN。
+t|VAE|変分オートエンコーダ。入力を確率分布として潜在空間に圧縮し、そこからサンプリングして新しいデータを生成するモデル。
+t|拡散モデル|データにノイズを少しずつ加える過程を逆にたどり、ノイズから画像を生成するモデル。Stable Diffusionなどの基盤。
+t|DQN|Q学習の行動価値関数をディープニューラルネットで近似した手法。体験再生などを使いAtariのゲームで人間を超えた。
+t|AlphaGo|DeepMindの囲碁AI。2016年にトップ棋士イ・セドルに勝利。深層学習・強化学習・モンテカルロ木探索を組み合わせた。
+t|AlphaZero|人間の棋譜を使わず、自己対戦だけで囲碁・将棋・チェスを学習したDeepMindのAI。
+t|sim2real|シミュレーション環境で学習した方策を、現実のロボットなどに移すこと。
+t|MFCC|メル周波数ケプストラム係数。音声の特徴を人間の聴覚に合わせて表した特徴量。音声認識で広く使われる。
+t|WaveNet|DeepMindが開発した、音声の波形を直接生成するモデル。自然な音声合成を実現。
+g|大規模言語モデル|膨大なテキストで学習した巨大なパラメータを持つ言語モデル。文章生成・要約・翻訳など幅広いタスクをこなす。LLM。
+g|基盤モデル|大量のデータで事前学習され、ファインチューニングなどで様々なタスクに適応できる汎用的なモデル。
+g|スケーリング則|モデルのパラメータ数・データ量・計算量を増やすほど、性能がべき乗則に従って向上するという経験則。
+g|トークン|言語モデルが文章を処理する単位。単語やその一部（サブワード）など。
+g|プロンプトエンジニアリング|生成AIから望む出力を得るために、指示文（プロンプト）を工夫する技術。
+g|Zero-shot|例を示さずに指示だけでタスクを解かせること。
+g|Few-shot|プロンプトの中にいくつかの解答例を示してタスクを解かせること。
+g|In-Context Learning|モデルの重みを更新せず、プロンプト内の例や指示だけで新しいタスクに対応する能力。
+g|Chain-of-Thought|答えに至る途中の思考過程を段階的に書かせることで、推論の精度を上げるプロンプト手法。
+g|ハルシネーション|生成AIが事実と異なる内容を、もっともらしく出力してしまう現象。幻覚。
+g|RLHF|人間のフィードバックによる強化学習。人間の評価をもとに報酬モデルを作り、それを使って出力を人の好みに合わせる手法。
+g|インストラクションチューニング|指示と回答の組のデータでファインチューニングし、指示に従う能力を高めること。
+g|RAG|検索拡張生成。外部のデータベースや文書を検索し、その結果を使って回答を生成する仕組み。ハルシネーション対策になる。
+g|マルチモーダル|テキスト・画像・音声など、複数の種類のデータをまとめて扱えること。
+g|創発的能力|モデルの規模がある大きさを超えると、急に新しい能力が現れる現象。
+g|プロンプトインジェクション|悪意ある指示を入力に紛れ込ませ、AIに本来の制約を破らせたり意図しない動作をさせたりする攻撃。
+g|LoRA|元の重みは固定したまま、小さな低ランク行列だけを追加学習する効率的なファインチューニング手法。
+l|個人情報保護法|個人情報を扱う事業者の義務を定めた法律。氏名や顔画像など特定の個人を識別できる情報が対象。
+l|個人識別符号|指紋・顔認証データ、マイナンバー、旅券番号など、それ単体で特定の個人を識別できる符号。個人情報に該当する。
+l|要配慮個人情報|人種・信条・病歴・犯罪歴など、不当な差別や偏見が生じないよう特に配慮が必要な個人情報。取得には原則本人の同意が必要。
+l|匿名加工情報|特定の個人を識別できず、元に復元もできないように加工した情報。一定の条件で本人の同意なく第三者に提供できる。
+l|仮名加工情報|他の情報と照らし合わせない限り個人を識別できないよう加工した情報。社内での分析向け。原則第三者提供は不可。
+l|著作権法第30条の4|AIの学習など、著作物の表現を楽しむ目的ではない利用（情報解析など）は、原則として著作権者の許諾なく行えるとする規定。
+l|AI生成物の著作権|人の創作的な関与がなくAIが自律的に生成したものは、原則として著作物にあたらないと考えられている。
+l|不正競争防止法|営業秘密や限定提供データ（ID・パスワードで管理して特定の相手に提供するデータ）の不正取得などを規制する法律。
+l|AI・データの利用に関する契約ガイドライン|経済産業省がまとめた、データ利用やAI開発の契約で注意すべき点を整理したガイドライン。
+l|AI事業者ガイドライン|総務省・経済産業省が2024年に公表。AIの開発者・提供者・利用者それぞれが取り組むべき事項をまとめたもの。
+l|人間中心のAI社会原則|2019年に内閣府がまとめた日本のAI原則。人間中心・プライバシー確保・公正競争・説明責任などの7原則。
+l|広島AIプロセス|2023年のG7広島サミットで始まった、生成AIに関する国際的なルール作りの枠組み。
+l|GDPR|EU一般データ保護規則。EU域内の個人データ保護を定め、EU外への移転も規制する。忘れられる権利などを含む。
+l|EU AI法|EUの包括的なAI規制法。AIをリスクの大きさで4段階（許容できない・高・限定・最小）に分けて規制する。
+l|説明可能AI|AIの判断の理由や根拠を人間が理解できるようにする技術や取り組み。XAI。
+l|LIME|ある1つの予測の周辺で単純なモデルで近似し、どの特徴量が効いたかを説明する手法。
+l|SHAP|ゲーム理論のシャープレイ値を使い、各特徴量が予測にどれだけ貢献したかを示す手法。
+l|Grad-CAM|CNNが画像のどの部分に注目して判断したかを、勾配を使ってヒートマップで可視化する手法。
+l|アルゴリズムバイアス|学習データの偏りなどにより、AIが特定の集団に不公平な判断をしてしまうこと。
+l|ディープフェイク|ディープラーニングで作られた、本物と見分けがつかない偽の画像・動画・音声。
+l|敵対的事例攻撃|人間には分からない小さなノイズを加え、AIに誤認識させるよう作られたデータ。Adversarial Examples。
+l|データ汚染攻撃|学習データに不正なデータを混ぜ込み、モデルの挙動をおかしくする攻撃。
+l|フィルターバブル|推薦アルゴリズムにより、利用者が自分の好みに合う情報ばかりに囲まれてしまう現象。
+l|エコーチェンバー|似た意見を持つ人どうしのやりとりで、特定の意見が増幅・強化されていく現象。
+l|ELSI|倫理的・法的・社会的課題（Ethical, Legal and Social Issues）。新しい技術を社会に導入する際に検討すべき課題。
+l|プライバシー・バイ・デザイン|システムの企画・設計段階からプライバシー保護を組み込んでおく考え方。
+l|自律型致死兵器システム|人間の関与なしに標的を選び攻撃するAI兵器。LAWS。国際的に規制が議論されている。
+h|AIのレベル分け|レベル1 単純な制御プログラム、レベル2 古典的な人工知能（推論・探索・知識ベース）、レベル3 機械学習、レベル4 深層学習（特徴量も自ら学習）の4段階。
+h|人工知能とロボットの違い|ロボットは体（ハード）を持って動くもの、AIは考える部分（ソフト）。ロボットの脳にあたる部分がAI研究の対象。
+h|ハノイの塔|3本の柱の間で、大小の順を守りながら円盤を移す古典パズル。探索の代表的なトイ・プロブレム。
+h|プランニング|ロボットなどの行動計画を、前提条件・行動・結果の組み合わせで自動的に作る技術。
+h|ヘビーウェイトオントロジー|人がじっくり考えて、哲学的に正しく知識を記述しようとする立場。Cycプロジェクトなど。
+h|ライトウェイトオントロジー|完全な正しさにこだわらず、データから効率的に概念間の関係を見つける立場。ウェブマイニングなど。
+h|セマンティックWeb|ウェブ上の情報にメタデータを付け、コンピュータが意味を理解して処理できるようにする構想。
+h|LOD|Linked Open Data。誰でも使える形で公開され、相互にリンクされたデータの集まり。セマンティックWebを実現する手段。
+h|ローブナーコンテスト|チューリングテストに合格する会話ソフトを目指して、1991年から開かれた大会。
+h|身体性|知能の成立には、身体を通じた外界とのやりとりが重要だとする考え方。Embodiment。
+h|形式ニューロン|1943年にマカロックとピッツが提案した、神経細胞の働きを数式でモデル化したもの。
+h|特徴表現学習|特徴量をコンピュータ自身がデータから学習すること。ディープラーニングの大きな強み。
+h|ブラックボックス問題|AIがなぜその判断をしたのか、内部の過程が人間には分かりにくい問題。
+m|自己回帰モデル|過去の自分自身の値を使って未来の値を予測する時系列モデル。ARモデル。
+m|ブートストラップサンプリング|データから重複を許して（復元抽出で）ランダムにサンプルを取り出す方法。バギングで使う。
+m|シルエット分析|各データが自分のクラスタにどれだけまとまり、他のクラスタから離れているかで、クラスタリングの良さを評価する方法。
+m|寄与率|主成分分析で、各主成分が元データの情報（分散）をどれだけ説明しているかの割合。
+m|コールドスタート問題|新しいユーザーや商品には履歴がないため、協調フィルタリングで推薦できない問題。
+m|累積報酬|将来にわたって得られる報酬の合計。先の報酬ほど割引率で小さく見積もる。強化学習で最大化する目標。
+m|価値関数|ある状態や行動が、将来どれだけの累積報酬をもたらすかを表す関数。状態価値関数と行動価値関数がある。
+m|状態価値関数|ある状態から方策に従って行動したときに得られる累積報酬の期待値。V関数。
+m|行動価値関数|ある状態である行動をとったときに得られる累積報酬の期待値。Q関数。
+m|SARSA|実際に次にとる行動のQ値を使って更新する強化学習の手法。Q学習は次の状態で最大のQ値を使う点が違う。
+m|方策|ある状態でどの行動をとるかを決めるルール。ポリシー。
+m|方策勾配法|方策をパラメータで表し、累積報酬が大きくなるようにパラメータを直接最適化する手法。代表例はREINFORCE。
+m|Actor-Critic|行動を決めるActor（方策）と、その行動を評価するCritic（価値関数）を組み合わせた強化学習の手法。
+m|A3C|複数のエージェントを並列・非同期に動かして学習する、Actor-Critic系の手法。
+m|ε-greedy方策|確率εでランダムに行動（探索）し、それ以外は最も良いとされる行動（活用）をとる方策。
+m|UCB方策|試した回数が少ない選択肢を優遇して、探索と活用のバランスを取る方策。
+m|データ分割|データを訓練用（学習）・検証用（調整）・テスト用（最終評価）に分けること。
+m|未学習|モデルが単純すぎて、学習データにすら十分に当てはまっていない状態。アンダーフィッティング。
+m|訓練誤差と汎化誤差|訓練誤差は学習データでの誤差、汎化誤差は未知のデータでの誤差。両者の差が大きいと過学習。
+m|RMSE|二乗平均平方根誤差。MSEの平方根で、元のデータと同じ単位で誤差を見られる。
+m|MAE|平均絶対誤差。予測と正解の差の絶対値の平均。外れ値の影響を受けにくい。
+m|情報量基準|AICやBICなど、当てはまりの良さとモデルの複雑さのバランスでモデルを選ぶ指標。値が小さいほど良い。
+m|オッカムの剃刀|ある事柄を説明するのに、必要以上の仮定を置くべきではないという考え方。同程度ならシンプルなモデルを選ぶ。
+m|バッチ学習とオンライン学習|バッチ学習はデータ全体をまとめて使って学習、オンライン学習はデータが来るたびに1つずつ更新。中間がミニバッチ学習。
+d|隠れ層|入力層と出力層の間にある層。中間層。層を重ねることで複雑な特徴を表現できる。
+d|ディープニューラルネットワーク|隠れ層を多数持つニューラルネットワーク。DNN。
+d|パラメータ|学習によって自動的に調整される重みとバイアスのこと。
+d|バーニーおじさんのルール|ニューラルネットの学習には、パラメータ数の約10倍のデータが必要という経験則。
+d|GPGPU|GPUを画像処理以外の汎用的な計算に使うこと。
+d|ReLUの死活問題|入力が負になり続けたニューロンの出力と勾配が0のままになり、学習しなくなる問題。Dying ReLU。
+d|Swish・Mish|ReLUに似ているが、なめらかに変化する活性化関数。負の入力でもわずかに値を持つ。
+d|Parametric ReLU|Leaky ReLUの負の側の傾きを学習で決める活性化関数。Randomized ReLUは傾きをランダムに決める。
+d|Contrastive Loss|2つのデータが似ていれば距離を近く、違えば遠くするよう学習させる損失関数。距離学習で使う。
+d|Triplet Loss|基準・同じ種類・違う種類の3つ組を使い、同じ種類を近く、違う種類を遠くするよう学習させる損失関数。
+d|KLダイバージェンス|2つの確率分布がどれだけ異なるかを表す指標。非対称。JSダイバージェンスはこれを対称にしたもの。
+d|ベイズ最適化|過去の試行結果から、次に試すべき有望なハイパーパラメータを確率的に推定して探索する方法。
+d|連鎖律|合成関数の微分は、各関数の微分の積で求められるという法則。誤差逆伝播法の基礎。
+d|信用割当問題|出力の誤差に対して、どのパラメータがどれだけ責任を持つかを決める問題。誤差逆伝播法で解決した。
+d|勾配爆発問題|逆伝播で勾配が極端に大きくなり、学習が不安定になる問題。勾配クリッピングなどで対策する。
+d|ミニバッチ勾配降下法|データを小さなまとまり（ミニバッチ）に分けて勾配を計算し更新する方法。バッチ勾配降下法は全データで1回更新する。
+d|宝くじ仮説|大きなネットワークの中には、単独で学習しても同等の性能を出せる小さな部分ネットワーク（当たりくじ）があるという仮説。
+d|エッジデバイス|スマホやカメラなど、クラウドではなく現場側でAIを動かす機器。軽量なモデルが必要になる。
+t|全結合層|前の層のすべてのニューロンと、次の層のすべてのニューロンがつながった層。
+t|全結合層のパラメータ数|（入力数×出力数）＋出力数（バイアスの数）。
+t|畳み込み層のパラメータ数|（フィルタの高さ×幅×入力チャネル数×フィルタ数）＋フィルタ数（バイアスの数）。
+t|特徴マップ|畳み込み層やプーリング層から出力される、特徴を表した2次元のデータ。
+t|受容野|出力の1つのユニットが、入力画像のどの範囲を見ているかを表す領域。層が深いほど広くなる。
+t|GAP|Global Average Pooling。特徴マップごとに全体の平均を取って1つの値にする。全結合層の代わりに使え、パラメータを減らせる。
+t|Flatten|多次元の特徴マップを1次元のベクトルに平坦化する処理。全結合層につなぐ前に使う。
+t|インスタンス正規化|データ1つ・チャネル1つごとに正規化する方法。画像のスタイル変換で使われる。
+t|グループ正規化|チャネルをいくつかのグループに分け、グループごとに正規化する方法。バッチサイズが小さくても安定する。
+t|回帰結合層|RNNで、前の時刻の隠れ層の出力を次の時刻の入力に戻す層。リカレント層。
+t|教師強制|RNNの学習時、デコーダに前の時刻の予測ではなく正解データを入力する方法。
+t|暴露バイアス|教師強制で学習したモデルが、推論時は自分の予測を入力するため、学習時との違いで誤りが積み重なる問題。
+t|入力重み衝突|RNNで、今は重要でないが将来重要になる入力に対して、重みの更新に矛盾が起きる問題。LSTMで対処した。
+t|エルマンネットワーク|隠れ層の出力を次の時刻の入力に戻す単純なRNN。出力層の出力を戻すものはジョルダンネットワーク。
+t|Source-Target Attention|入力（Source）と出力（Target）の系列間で関連度を計算するAttention。Encoder-Decoder Attention、Cross Attentionとも。
+t|Query・Key・Value|Attentionの3要素。Queryで検索し、Keyとの類似度で重みを決め、その重みでValueを足し合わせる。
+t|Scaled Dot-Product Attention|QueryとKeyの内積を次元数の平方根で割ってからソフトマックスにかけるAttention。Transformerで使われる。
+t|Cutout|画像の一部をランダムな正方形で隠す（塗りつぶす）データ拡張。Random Erasingも似た手法。
+t|Mixup|2つの画像とそのラベルを、一定の割合で混ぜ合わせるデータ拡張。
+t|CutMix|ある画像の一部を切り取り、別の画像を貼り付けるデータ拡張。ラベルは面積比で混ぜる。
+t|RandAugment|用意した変換の中からランダムに選んで適用するデータ拡張。調整するパラメータが少ない。
+t|VQ-VAE|潜在変数を連続値ではなく、離散的なベクトル（コードブック）で表すVAE。
+t|β-VAE|潜在変数の各次元が独立した意味を持つ（もつれを解く）よう工夫したVAE。
+t|物体認識|画像に写っているものが何かを識別するタスク。画像分類。
+t|Mask R-CNN|Faster R-CNNを拡張し、物体検出に加えて物体ごとの領域を画素単位で推定するモデル。
+t|SegNet|エンコーダ・デコーダ構造で、プーリングした位置を記憶してアップサンプリングに使うセグメンテーションモデル。
+t|PSPNet|異なる大きさでプーリングするピラミッドプーリングで、画像全体の文脈を取り入れるセグメンテーションモデル。
+t|DeepLab|Atrous畳み込み（Dilated畳み込み）で広い範囲の情報をとらえるセグメンテーションモデル。
+t|NAS|Neural Architecture Search。ニューラルネットの構造そのものを自動で探索する手法。NASNetなど。
+t|形態素解析|文を意味を持つ最小単位（形態素）に分け、品詞などを判定する処理。
+t|構文解析|文の単語どうしの文法的な関係（係り受けなど）を解析する処理。
+t|n-gram|文章を、連続するn個の単語や文字のまとまりで区切る方法。
+t|Bag-of-Words|単語の出現順を無視し、文書を単語の出現回数で表す方法。BoW。
+t|TF-IDF|単語の出現頻度（TF）と、多くの文書に出る単語ほど低くなる値（IDF）を掛け合わせた、単語の重要度の指標。
+t|ワンホットベクトル|語彙数分の次元を持ち、該当する単語の位置だけ1で他は0のベクトル。単語の意味の近さは表せない。
+t|skip-gramとCBOW|word2vecの2つの方式。skip-gramは中心語から周辺語を、CBOWは周辺語から中心語を予測する。
+t|fastText|word2vecを拡張し、単語を文字のまとまり（サブワード）に分けて学習する手法。未知語にも対応しやすい。
+t|ELMo|双方向のLSTMを使い、文脈によって変わる単語の意味をベクトルで表すモデル。
+t|GLUE|文章の分類や類似度判定など、複数の自然言語理解タスクで言語モデルを評価するベンチマーク。
+t|PaLM|Googleが開発した大規模言語モデル。5400億パラメータ。
+t|音声認識|音声をテキストに変換する技術。STT（Speech-To-Text）。
+t|音声合成|テキストから音声を作る技術。TTS（Text-To-Speech）。
+t|話者認識|音声から誰が話しているかを判別する技術。
+t|A-D変換|アナログ信号をデジタル信号に変換すること。標本化・量子化・符号化を行う。PCMはその代表的な方式。
+t|高速フーリエ変換|信号を周波数成分に分解するフーリエ変換を高速に計算する方法。FFT。
+t|メル尺度|人間の耳が感じる音の高さに合わせた尺度。低い音の差には敏感で、高い音の差には鈍い。
+t|音響モデルと言語モデル|音響モデルは音声の特徴を音素に結びつけ、言語モデルは単語の並びの自然さを評価して文章にする。
+t|HMM|隠れマルコフモデル。観測できない状態が確率的に移り変わるモデル。従来の音声認識の音響モデルで使われた。
+t|CTC|入力と出力の長さが違っても、空白記号を使って対応づけを学習できる手法。音声認識で使う。
+t|End-to-Endモデル|音響モデルや言語モデルに分けず、入力から出力までを1つのニューラルネットでまとめて学習するモデル。
+t|PPO|方策の更新幅を制限して学習を安定させる方策勾配法。近接方策最適化。
+t|AlphaGo Zero|人間の棋譜を使わず、自己対戦だけで学習してAlphaGoを上回った囲碁AI。
+t|AlphaStarとOpenAI Five|AlphaStarはDeepMindの「StarCraft II」のAI、OpenAI FiveはOpenAIの「Dota 2」のAI。複数エージェントの強化学習の例。
+t|経験再生|過去の経験を保存しておき、ランダムに取り出して学習する手法。データの相関を減らす。DQNで使う。
+t|ターゲットネットワーク|DQNで、学習の目標値を計算するために一定期間固定しておく別のネットワーク。学習を安定させる。
+t|Double DQN|行動の選択と評価を別のネットワークで行い、Q値の過大評価を防ぐDQNの改良版。
+t|Dueling DQN|Q値を状態価値とアドバンテージ（行動の相対的な良さ）に分けて推定するDQNの改良版。
+t|Rainbow|Double DQNやDueling DQN、Noisy Networkなど、複数の改良をまとめたDQN。
+t|Noisy Network|ネットワークの重みにノイズを加えて、探索を促す手法。
+t|連続値制御|ロボットのアームの角度のように、行動が連続値になる問題。方策勾配法系の手法が向いている。
+t|ドメインランダマイゼーション|シミュレーションの色や摩擦などをランダムに変えて学習し、現実でも通用するようにする手法。sim2realで使う。
+t|オフライン強化学習|環境と新たにやりとりせず、すでに集めたデータだけで方策を学習する手法。
+t|世界モデル|環境の仕組みを内部でモデル化し、その中で予測やシミュレーションを行いながら学習する考え方。
+t|潜在空間|データの本質的な特徴を圧縮して表した空間。生成モデルはここからデータを作る。
+t|ジェネレータとディスクリミネータ|GANの2つのネットワーク。ジェネレータ（生成器）は偽物を作り、ディスクリミネータ（識別器）は本物か偽物かを見分ける。
+t|Pix2Pix|対になった画像の組（線画と写真など）から、画像を別の画像に変換する方法を学習するGAN。
+t|NeRF|複数の視点の画像から3次元空間を学習し、新しい視点の画像を生成する手法。
+t|Flowベース生成モデル|可逆な変換を重ねて、単純な分布を複雑なデータの分布に変換する生成モデル。
+t|破壊的忘却|新しいタスクを学習すると、以前学習したことを忘れてしまう現象。
+t|One-shot学習|1つの例だけから学習すること。Few-shot学習は少数の例から学習すること。
+t|メタ学習|「学習の仕方を学習する」こと。新しいタスクに少ないデータで素早く適応できるようにする。
+t|MAML|様々なタスクにすぐ適応できる初期パラメータを学習する、メタ学習の手法。
+t|Image Captioning|画像を入力し、その内容を説明する文章を生成するタスク。
+t|Text-to-Image|テキストの指示から画像を生成するタスク。
+t|Visual Q&A|画像と質問文を入力し、その答えを出すタスク。
+t|DALL-E|OpenAIが開発した、テキストから画像を生成するモデル。
+t|Flamingo|DeepMindの、画像とテキストを組み合わせて扱う視覚言語モデル。Unified-IOも多様なタスクを1つのモデルで扱う。
+t|CAM|特徴マップとGAPの後の重みから、CNNが画像のどこに注目したかを可視化する手法。
+t|Guided Grad-CAM|Grad-CAMと、細かな輪郭を示すGuided Backpropagationを組み合わせた可視化手法。
+t|Permutation Importance|ある特徴量の値をシャッフルしたときの精度の下がり具合で、その特徴量の重要度を測る手法。
+p|CRISP-DM|データマイニングの標準プロセス。ビジネス理解→データ理解→データ準備→モデリング→評価→展開の6段階。
+p|CRISP-ML|CRISP-DMを機械学習向けに拡張したプロセス。品質保証や運用・監視を重視する。
+p|MLOps|機械学習モデルの開発から運用までを、継続的・効率的に回すための仕組みや考え方。
+p|PoC|概念実証。本格的な開発の前に、アイデアが実現できるか・効果があるかを小規模に検証すること。
+p|ウォーターフォールとアジャイル|ウォーターフォールは工程を順番に進める開発手法、アジャイルは短い期間で開発と改善を繰り返す手法。AI開発はアジャイルと相性がよい。
+p|データリーケージ|予測時には使えない情報（正解など）が学習データに混ざり、評価が不当に良くなる問題。
+p|アノテーション|データに正解ラベルなどの情報を付ける作業。
+p|データの偏り|集めたデータが特定の属性や状況に偏っていること。AIの不公平な判断の原因になる。
+p|Docker|アプリと実行環境をコンテナにまとめ、どこでも同じ環境で動かせるようにするツール。
+p|Pyenv|複数のPythonのバージョンを切り替えて使えるようにするツール。
+p|WordNet|単語を概念ごとにまとめ、意味的な関係でつないだ英語の語彙データベース。
+p|ImageNet|1400万枚以上のラベル付き画像を持つ大規模画像データセット。ILSVRCで使われた。
+p|DBpedia|Wikipediaから情報を抽出し、構造化データとして公開しているプロジェクト。
+p|LibriSpeech|英語のオーディオブックの読み上げ音声を集めた、音声認識用のデータセット。
+p|コーパス|自然言語処理に使うために、文章を大量に集めて整理したデータ。
+s|ユークリッド距離|2点間の直線距離。各座標の差の二乗の和の平方根。
+s|マハラノビス距離|データのばらつきや相関を考慮した距離。異常検知などで使う。
+s|コサイン類似度|2つのベクトルの向きがどれだけ近いかを、なす角のコサインで表した値。-1〜1で、1に近いほど似ている。
+s|最小二乗法|予測と実測の差の二乗の和が最小になるようにパラメータを求める方法。
+s|共分散|2つの変数が一緒にどう変化するかを表す値。正なら同じ方向、負なら逆方向に動く傾向がある。
+s|相関係数|2つの変数の直線的な関係の強さを-1〜1で表した値。共分散をそれぞれの標準偏差で割ったもの。
+s|偏相関係数|第3の変数の影響を取り除いたうえで、2つの変数の相関を表した値。
+s|疑似相関|実際には因果関係がないのに、第3の要因（交絡因子）によって相関があるように見えること。
+s|期待値|確率変数がとる値を、その確率で重み付けして平均したもの。
+s|ベルヌーイ分布|成功か失敗かの2通りしかない試行を1回行ったときの確率分布。
+s|二項分布|成功確率pの試行をn回行ったときの、成功回数の確率分布。
+s|ポアソン分布|一定期間にまれな事象が起こる回数の確率分布。
+s|正規分布|平均を中心に左右対称な釣り鐘型の確率分布。ガウス分布。
+s|平均値・中央値・最頻値|データの代表値。中央値は並べたときの真ん中の値、最頻値は最も多く出る値。中央値は外れ値に強い。
+s|分散と標準偏差|分散はデータの散らばり（平均との差の二乗の平均）。標準偏差はその平方根で、元のデータと同じ単位になる。
+s|度数分布|データをいくつかの区間（階級）に分け、各区間に入るデータの数を表したもの。ヒストグラムで表す。
+s|条件付き確率|ある事象Bが起きたという条件のもとで、事象Aが起きる確率。P(A｜B)と書く。
+s|エントロピー|情報の不確かさ（乱雑さ）の度合い。
+s|相互情報量|2つの変数がどれだけ情報を共有しているか（一方を知ると他方の不確かさがどれだけ減るか）を表す値。
+s|帰無仮説と対立仮説|帰無仮説は「差がない」など否定したい仮説、対立仮説は示したい仮説。帰無仮説を棄却して対立仮説を採択する。
+s|p値|帰無仮説が正しいとしたとき、観測された結果以上に極端な結果が出る確率。有意水準（5%など）より小さければ帰無仮説を棄却する。
+s|移動平均|一定期間の平均を少しずつずらして計算し、時系列の変動をなめらかにする方法。SMA（単純）やEMA（指数）がある。
+s|最尤法|観測されたデータが得られる確率（尤度）が最大になるようにパラメータを推定する方法。
+s|サンプリングバイアス|標本の取り方に偏りがあり、母集団を正しく反映していないこと。
+s|潜在変数|直接は観測できないが、観測データの背後にあると考える変数。
+l|個人データと保有個人データ|個人データはデータベースなどを構成する個人情報。保有個人データは事業者が開示・訂正・削除などの権限を持つ個人データで、本人から開示請求を受けられる。
+l|著作権|著作物（思想または感情を創作的に表現したもの）の作者の権利。登録不要で、創作した時点で発生する。
+l|依拠性|既存の著作物をもとにして作品を作ったこと。類似性とともに、著作権侵害の判断要素になる。
+l|ライセンス|ソフトウェアなどの利用条件。GPLは改変・再配布時にソースコードの公開を求めるコピーレフト型のライセンス。
+l|特許権|発明を一定期間（出願から原則20年）独占的に使える権利。特許庁への出願と審査が必要。
+l|新規性と進歩性|特許の要件。新規性は世の中に知られていないこと、進歩性はその分野の専門家が簡単に思いつけないこと。
+l|職務発明|従業員が仕事として行った発明。契約や規則で定めれば、特許を受ける権利を最初から会社のものにできる。
+l|営業秘密|不正競争防止法で守られる企業の秘密情報。秘密管理性・有用性・非公知性の3要件を満たす必要がある。
+l|限定提供データ|ID・パスワードなどで管理しつつ、特定の相手に提供するデータ。不正競争防止法で保護される。
+l|独占禁止法|私的独占や不当な取引制限などを禁止し、公正な競争を守る法律。データの独占なども問題になりうる。
+l|準委任契約|仕事の完成ではなく、業務を行うこと自体を約束する契約。成果が不確実なAI開発のPoCなどに向く。
+l|請負契約|仕事の完成を約束し、成果物に対して報酬が支払われる契約。
+l|成果完了型準委任契約|準委任契約のうち、成果物の納品に対して報酬が支払われるタイプ。
+l|NDA|秘密保持契約。取引で知った秘密情報を外部に漏らさないことを約束する契約。
+l|SaaS型AI|クラウド上でAIの機能をサービスとして提供する形態。契約は利用規約が中心になる。
+l|AI開発の4フェーズ|経済産業省の契約ガイドラインが示す、アセスメント→PoC→開発（実装）→追加学習の4段階。
+l|ハードローとソフトロー|ハードローは法的拘束力のある法律、ソフトローはガイドラインなど拘束力のない規範。日本のAI規制はソフトロー中心。
+l|リスクベースアプローチ|リスクの大きさに応じて、規制や対策の強さを変える考え方。EU AI法が代表例。
+l|AIガバナンス|AIのリスクを管理し、便益を最大化するための組織的な仕組みや取り組み。
+l|セキュリティ・バイ・デザイン|企画・設計段階からセキュリティ対策を組み込んでおく考え方。
+l|公平性|AIが人種や性別などの属性によって、不当に差別的な判断をしないこと。
+l|モデル推測攻撃|AIに大量に問い合わせた結果から、モデルの中身や学習データを推測・複製する攻撃。モデル窃取。
+l|モデル汚染攻撃|モデル自体に細工をして、特定の入力で誤動作するバックドアなどを仕込む攻撃。
+l|透明性|AIの仕組み・データ・判断過程などの情報を開示し、外から理解・検証できるようにすること。
+l|アカウンタビリティ|AIの判断や結果について、開発者や利用者が説明し責任を負うこと。説明責任。
+l|データの来歴|データがどこから来て、どう加工されたかの記録。データの信頼性の確保に重要。
+l|インクルージョン|障害の有無や年齢などにかかわらず、誰もがAIの恩恵を受けられるようにすること。
+l|CCW|特定通常兵器使用禁止制限条約。LAWSの規制がこの枠組みで議論されている。
+l|AI倫理アセスメント|AIの開発・運用の前に、倫理的なリスクや影響を評価すること。
+l|センシティブ情報|人種・信条・病歴など、取り扱いに特に注意が必要な情報。
+l|代理変数|直接使わない属性（性別など）と強く関連し、その代わりになってしまう変数（購買履歴など）。公平性の問題の原因になる。
+l|AIの環境負荷|大規模モデルの学習・運用には大量の電力が必要で、CO2排出などの環境負荷が問題になっている。
+l|AIと雇用|AIによる自動化で仕事が置き換わる一方、新しい仕事も生まれる。学び直し（リスキリング）が重要とされる。`.trim().split('\n').map(s=>{const[c,t,m]=s.split('|');return{c,t,m}}).sort((a,b)=>Object.keys(C).indexOf(a.c)-Object.keys(C).indexOf(b.c));
+
+const K='gkentei-cards-v1';
+let st={known:[],dir:'a',cat:'all',only:false};
+try{const s=JSON.parse(localStorage.getItem(K)||'null');if(s)st=Object.assign(st,s)}catch(e){}
+let known=new Set(st.known);
+const save=()=>{st.known=[...known];try{localStorage.setItem(K,JSON.stringify(st))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+$('cat').innerHTML='<option value="all">すべて（'+R.length+'）</option>'+Object.entries(C).map(([k,v])=>'<option value="'+k+'">'+v+'（'+R.filter(r=>r.c===k).length+'）</option>').join('');
+$('cat').value=st.cat;
+
+let deck=[],i=0,flipped=false;
+const build=(shuffle)=>{
+  deck=R.filter(r=>(st.cat==='all'||r.c===st.cat)&&(!st.only||!known.has(r.t)));
+  if(shuffle){for(let j=deck.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[deck[j],deck[k]]=[deck[k],deck[j]]}}
+  i=0;show();
+};
+const unflip=()=>{const c=$('card');c.classList.add('noanim');c.classList.remove('flip');void c.offsetWidth;c.classList.remove('noanim');flipped=false};
+const show=()=>{
+  unflip();
+  const has=deck.length>0;
+  $('card').style.display=has?'block':'none';$('empty').style.display=has?'none':'grid';
+  ['ng','ok'].forEach(b=>$(b).disabled=!has);['prev','next'].forEach(b=>$(b).style.display=has?'grid':'none');
+  const scope=R.filter(r=>st.cat==='all'||r.c===st.cat);
+  const kn=scope.filter(r=>known.has(r.t)).length;
+  $('bar').style.width=(scope.length?kn/scope.length*100:0)+'%';
+  $('ptxt').textContent=kn+' / '+scope.length+' 覚えた';
+  if(!has){$('pos').textContent='';return}
+  if(i>=deck.length)i=0;
+  const r=deck[i],a=st.dir==='a';
+  $('fCat').textContent=$('bCat').textContent=C[r.c];
+  $('fSide').textContent=a?'用語':'意味';$('bSide').textContent=a?'意味':'用語';
+  $('fTxt').textContent=a?r.t:r.m;$('fTxt').className='txt '+(a?'term':'mean');
+  $('bTxt').textContent=a?r.m:r.t;$('bTxt').className='txt '+(a?'mean':'term');
+  $('fMark').textContent=known.has(r.t)?'○ 覚えた':'';
+  $('pos').textContent=(i+1)+' / '+deck.length+' 枚目';
+};
+const flip=()=>{if(!deck.length)return;flipped=!flipped;$('card').classList.toggle('flip',flipped)};
+const tap=()=>{if(!deck.length)return;if(flipped)go(1);else flip()};
+const go=d=>{if(!deck.length)return;i=(i+d+deck.length)%deck.length;show()};
+const judge=ok=>{
+  if(!deck.length)return;const t=deck[i].t;
+  if(ok)known.add(t);else known.delete(t);save();
+  if(st.only&&ok){deck.splice(i,1);if(i>=deck.length)i=0;show()}else go(1);
+  list();
+};
+$('card').addEventListener('click',()=>{if(!swiped)tap()});
+$('ok').onclick=()=>judge(true);$('ng').onclick=()=>judge(false);
+$('prev').onclick=()=>{if(flipped)flip();else go(-1)};$('next').onclick=tap;
+const setDir=d=>{st.dir=d;$('dirA').setAttribute('aria-pressed',d==='a');$('dirB').setAttribute('aria-pressed',d==='b');save();show()};
+$('dirA').onclick=()=>setDir('a');$('dirB').onclick=()=>setDir('b');
+$('cat').onchange=e=>{st.cat=e.target.value;save();build(false);list()};
+$('onlyNew').onclick=()=>{st.only=!st.only;$('onlyNew').setAttribute('aria-pressed',st.only);save();build(false)};
+$('shuf').onclick=()=>build(true);
+document.addEventListener('keydown',e=>{
+  if(e.target.matches('input,select'))return;
+  if(e.key===' '||e.key==='Enter'){if(e.target.closest('button'))return;e.preventDefault();tap()}
+  else if(e.key==='ArrowRight')tap();else if(e.key==='ArrowLeft'){if(flipped)flip();else go(-1)}
+  else if(e.key==='ArrowUp'){e.preventDefault();judge(true)}else if(e.key==='ArrowDown'){e.preventDefault();judge(false)}
+});
+let sx=0,sy=0,swiped=false;
+$('card').addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;swiped=false},{passive:true});
+$('card').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.5){swiped=true;judge(dx>0);setTimeout(()=>swiped=false,350)}},{passive:true});
+
+const list=()=>{
+  const q=$('q').value.trim().toLowerCase();
+  const rows=R.filter(r=>(st.cat==='all'||r.c===st.cat)&&(!q||(r.t+r.m).toLowerCase().includes(q)));
+  $('cnt').textContent=rows.length+'語';
+  $('ul').innerHTML=rows.map(r=>{const k=known.has(r.t);return '<li><button class="st'+(k?' on':'')+'" data-t="'+esc(r.t)+'" aria-label="'+esc(r.t)+'を'+(k?'未習得に戻す':'覚えたにする')+'">'+(k?'○':'')+'</button><div><h3>'+esc(r.t)+'<small>'+C[r.c]+'</small></h3><p>'+esc(r.m)+'</p></div></li>'}).join('');
+};
+$('ul').addEventListener('click',e=>{const b=e.target.closest('.st');if(!b)return;const t=b.dataset.t;known.has(t)?known.delete(t):known.add(t);save();list();show()});
+$('q').addEventListener('input',list);
+const rs=$('reset');let armed=false;
+rs.onclick=()=>{if(!armed){armed=true;rs.textContent='もう一度押すとリセット';rs.style.color='var(--acc)';setTimeout(()=>{armed=false;rs.textContent='記録をリセット';rs.style.color=''},3000);return}known.clear();save();armed=false;rs.textContent='記録をリセット';rs.style.color='';build(false);list()};
+
+setDir(st.dir);$('onlyNew').setAttribute('aria-pressed',st.only);
+build(false);list();
+}
+</script>
+</body>
+</html>

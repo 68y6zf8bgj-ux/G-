@@ -133,6 +133,14 @@ li.gh h3{font-size:19px}
 .cnt{color:var(--sub);font-size:14px;margin-top:8px}
 </style>
 <style>
+.qset{margin-bottom:14px}
+.ql{margin:0 0 8px;font-size:14px;color:var(--sub)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:40px;padding:0 12px;border:1px solid var(--line);background:var(--card);border-radius:20px;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip small{opacity:.7;margin-left:3px}
+.qrow{display:flex;align-items:center;gap:10px;margin-top:10px}
+.qrow .seg{flex:1}
 .qcard{background:var(--card);border-radius:18px;box-shadow:0 1px 0 var(--line),0 14px 30px -18px rgba(0,0,0,.45);padding:18px 20px;min-height:170px;display:flex;flex-direction:column;cursor:pointer}
 .qcard .txt{padding:10px 0}
 .opts{display:grid;gap:8px;margin-top:12px}
@@ -154,6 +162,11 @@ li.gh h3{font-size:19px}
 .wl{text-align:left;margin:16px 0 0;border-top:1px solid var(--line)}
 </style>
 <section class="band" style="padding-top:16px" id="quizSec" hidden>
+  <div class="qset">
+    <p class="ql">出題するカテゴリ（複数選べます）</p>
+    <div class="chips" id="qChips"></div>
+    <div class="qrow"><span class="ql" style="margin:0">問題数</span><div class="seg" id="qN" role="group" aria-label="問題数"></div></div>
+  </div>
   <div id="qPlay">
     <div class="qcard" id="qcard"><div class="meta"><b id="qCat"></b><span id="qScore"></span></div><div class="txt" id="qTxt"></div><div class="hint" id="qHint">答えを選んでください</div></div>
     <div class="opts" id="opts"></div>
@@ -703,20 +716,32 @@ $('q').addEventListener('input',list);
 const rs=$('reset');let armed=false;
 rs.onclick=()=>{if(!armed){armed=true;rs.textContent='もう一度押すとリセット';rs.style.color='var(--acc)';setTimeout(()=>{armed=false;rs.textContent='記録をリセット';rs.style.color=''},3000);return}known.clear();save();armed=false;rs.textContent='記録をリセット';rs.style.color='';build(false);list()};
 
-const Q=20;let qd=[],qi=0,qok=0,qwrong=[],qdone=false,qt=null;
+let qd=[],qi=0,qok=0,qwrong=[],qdone=false,qt=null;
 const shuf=a=>{a=a.slice();for(let j=a.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[a[j],a[k]]=[a[k],a[j]]}return a};
 const qStart=src=>{
-  const pool=src||R.filter(r=>inS(r)&&(!st.only||!known.has(r.t)));
-  qd=src?shuf(src):shuf(pool).slice(0,Q);qi=0;qok=0;qwrong=[];
+  const qc=st.qcats||[];
+  const pool=src||R.filter(r=>(!qc.length||qc.includes(r.c))&&(st.pri==='all'||!st.pri||(st.pri==='hi')===r.p)&&(!st.only||!known.has(r.t)));
+  const Q=st.qn||20;
+  qd=src?shuf(src):shuf(pool).slice(0,Q===999?pool.length:Q);
+  renderQset();qi=0;qok=0;qwrong=[];
   $('qRes').hidden=true;$('qPlay').hidden=false;
   if(!qd.length){$('qTxt').textContent='出題できる用語がありません。「未習得のみ」を外すか、カテゴリを変えてください。';$('qTxt').className='txt mean';$('opts').innerHTML='';$('qPos').textContent='';$('qScore').textContent='';return}
   qShow();
 };
+const renderQset=()=>{
+  const qc=st.qcats||[],ok=r=>(st.pri==='all'||!st.pri||(st.pri==='hi')===r.p);
+  $('qChips').innerHTML='<button class="chip" data-c="" aria-pressed="'+!qc.length+'">すべて<small>'+R.filter(ok).length+'</small></button>'+Object.entries(C).map(([k,v])=>'<button class="chip" data-c="'+k+'" aria-pressed="'+qc.includes(k)+'">'+v+'<small>'+R.filter(r=>r.c===k&&ok(r)).length+'</small></button>').join('');
+  const n=st.qn||20;$('qN').innerHTML=[[10,'10問'],[20,'20問'],[50,'50問'],[999,'全部']].map(([v,l])=>'<button data-n="'+v+'" aria-pressed="'+(n===v)+'">'+l+'</button>').join('');
+};
+$('qChips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const c=b.dataset.c;let qc=st.qcats||[];
+  if(!c)qc=[];else qc=qc.includes(c)?qc.filter(x=>x!==c):[...qc,c];
+  if(qc.length===Object.keys(C).length)qc=[];st.qcats=qc;save();qStart()});
+$('qN').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;st.qn=+b.dataset.n;save();qStart()});
 const qShow=()=>{
   clearTimeout(qt);qdone=false;const r=qd[qi],a=st.dir==='a';
   let pool=R.filter(x=>x.c===r.c&&x.t!==r.t);if(pool.length<3)pool=R.filter(x=>x.t!==r.t);
   const ch=shuf([r,...shuf(pool).slice(0,3)]);
-  $('qCat').textContent='No.'+NUM.get(r.t)+'・'+C[r.c]+(r.p?'・重要':'');$('qScore').textContent=qok+' 問正解';
+  $('qCat').textContent=C[r.c]+(r.p?'・重要':'');$('qScore').textContent=qok+' 問正解';
   $('qTxt').textContent=a?r.t:r.m;$('qTxt').className='txt '+(a?'term':'mean');
   $('qHint').textContent=a?'意味を選んでください':'用語を選んでください';
   $('opts').innerHTML=ch.map((x,k)=>'<button class="opt'+(a?'':' term')+'" data-t="'+esc(x.t)+'"><i>'+'ABCD'[k]+'</i><span>'+esc(a?x.m:x.t)+'</span></button>').join('');
@@ -740,7 +765,7 @@ $('opts').addEventListener('click',e=>{const b=e.target.closest('.opt');if(b)qAn
 $('qNext').onclick=qNextQ;$('qcard').onclick=qNextQ;
 const top=()=>$('quizSec').scrollIntoView({block:'start'});
 $('rWrong').onclick=()=>{qStart(qwrong.slice());top()};$('rAgain').onclick=()=>{qStart();top()};
-const setMode=m=>{st.mode=m;$('mCard').setAttribute('aria-pressed',m!=='q');$('mQuiz').setAttribute('aria-pressed',m==='q');$('cardSec').hidden=m==='q';$('quizSec').hidden=m!=='q';$('shuf').hidden=m==='q';save();if(m==='q')qStart()};
+const setMode=m=>{st.mode=m;$('mCard').setAttribute('aria-pressed',m!=='q');$('mQuiz').setAttribute('aria-pressed',m==='q');$('cardSec').hidden=m==='q';$('quizSec').hidden=m!=='q';$('shuf').hidden=m==='q';$('cat').hidden=m==='q';save();if(m==='q')qStart()};
 $('mCard').onclick=()=>setMode('c');$('mQuiz').onclick=()=>setMode('q');
 setDir(st.dir);$('onlyNew').setAttribute('aria-pressed',st.only);
 build(false);list();setMode(st.mode||'c');

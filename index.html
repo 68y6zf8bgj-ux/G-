@@ -48,7 +48,7 @@ header p{margin:0;color:var(--sub);font-size:14px}
 </style>
 <header class="band" style="padding-bottom:0">
   <h1>G検定 単語カード</h1>
-  <p>カード：› かタップで 用語→意味→次へ。前回の番号から再開します。4択：選ぶと答え合わせ、正解なら自動で次へ。</p>
+  <p>カード：› かタップで 用語→意味→次へ。前回の番号から再開します。4択：選ぶと答え合わせ、問題カードをタップで次へ。</p>
   <div class="prog"><div class="bar"><i id="bar"></i></div><span id="ptxt">0 / 0 覚えた</span></div>
   <div class="ctl">
     <div class="seg mode" role="group" aria-label="モード" style="flex-basis:100%">
@@ -147,11 +147,15 @@ li.gh h3{font-size:19px}
 .opt{text-align:left;min-height:56px;padding:12px 14px;border:1px solid var(--line);background:var(--card);border-radius:14px;font-size:15px;line-height:1.55;display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;align-items:start}
 .opt i{font-style:normal;font-weight:700;color:var(--sub)}
 .opt.term{font-size:18px;font-weight:700;align-items:center}
+.opt .ex{display:none;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);font-size:14px;font-weight:400;color:var(--sub);line-height:1.55}
+.opt:disabled .ex{display:block}
+.opt.term .ex{font-size:13px}
+.opt.ok .ex,.opt.ng .ex{color:var(--ink)}
 .opt.ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,var(--card))}
 .opt.ok i{color:var(--ok)}
 .opt.ng{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}
 .opt.ng i{color:var(--acc)}
-.opt:disabled{color:inherit;cursor:default}
+.opt:disabled{color:inherit;cursor:default;opacity:1}
 .qfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px;color:var(--sub);font-size:14px}
 #qNext{min-height:54px;padding:0 26px;border-radius:14px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-size:17px;font-weight:700;visibility:hidden}
 .res{background:var(--card);border-radius:18px;padding:28px 22px;text-align:center}
@@ -744,15 +748,14 @@ const qShow=()=>{
   $('qCat').textContent=C[r.c]+(r.p?'・重要':'');$('qScore').textContent=qok+' 問正解';
   $('qTxt').textContent=a?r.t:r.m;$('qTxt').className='txt '+(a?'term':'mean');
   $('qHint').textContent=a?'意味を選んでください':'用語を選んでください';
-  $('opts').innerHTML=ch.map((x,k)=>'<button class="opt'+(a?'':' term')+'" data-t="'+esc(x.t)+'"><i>'+'ABCD'[k]+'</i><span>'+esc(a?x.m:x.t)+'</span></button>').join('');
+  $('opts').innerHTML=ch.map((x,k)=>'<button class="opt'+(a?'':' term')+'" data-t="'+esc(x.t)+'"><i>'+'ABCD'[k]+'</i><span>'+esc(a?x.m:x.t)+'<small class="ex">'+(a?'→ '+esc(x.t):esc(x.m))+'</small></span></button>').join('');
   $('qPos').textContent=(qi+1)+' / '+qd.length+' 問目';$('qNext').style.visibility='hidden';
 };
 const qAns=b=>{
   if(qdone)return;qdone=true;const r=qd[qi],good=b.dataset.t===r.t;
   for(const o of $('opts').children){o.disabled=true;if(o.dataset.t===r.t)o.classList.add('ok')}
-  if(good){qok++;$('qHint').textContent='正解！'}else{b.classList.add('ng');qwrong.push(r);known.delete(r.t);save();list();$('qHint').textContent='不正解… 正しい答えは緑'}
+  if(good){qok++;$('qHint').textContent='正解！ カードをタップで次へ'}else{b.classList.add('ng');qwrong.push(r);known.delete(r.t);save();list();$('qHint').textContent='不正解… 正解は緑。カードをタップで次へ'}
   $('qScore').textContent=qok+' 問正解';$('qNext').style.visibility='visible';
-  if(good)qt=setTimeout(qNextQ,800);
 };
 const qNextQ=()=>{if(!qdone)return;clearTimeout(qt);if(++qi<qd.length)return qShow();qEnd()};
 const qEnd=()=>{

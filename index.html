@@ -64,7 +64,7 @@ header.band{padding-top:max(20px,env(safe-area-inset-top))}
     <div class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19l7-7"/></svg></div>
     <h1>G検定 <span>Study</span></h1>
   </div>
-  <p class="lead">カードはタップか › で 用語 → 意味 → 次へ。前回の番号から再開します。</p>
+  <p class="lead">カードはタップか › で 用語 → 意味 → 次へ。図がある用語は意味の面に図が出ます。</p>
   <div class="prog" aria-label="学習の進み具合">
     <div class="prow"><div><small>覚えた単語</small><div id="ptxt">0 / 0語</div></div><div id="pct">0%</div></div>
     <div class="bar"><i id="bar"></i></div>
@@ -91,27 +91,34 @@ header.band{padding-top:max(20px,env(safe-area-inset-top))}
 
 <style>
 .stage{perspective:1600px;position:relative}
-.arw{position:absolute;top:50%;z-index:2;width:44px;height:44px;margin-top:-22px;border:1px solid var(--line);background:var(--card);border-radius:50%;color:var(--main);display:grid;place-items:center;box-shadow:0 2px 6px rgba(38,61,48,.08)}
+.arw{position:absolute;bottom:10px;z-index:2;width:44px;height:44px;border:1px solid var(--line);background:var(--card);border-radius:50%;color:var(--main);display:grid;place-items:center;box-shadow:0 2px 6px rgba(38,61,48,.08)}
 .arw svg{width:20px;height:20px}
 .arw:active{background:var(--soft)}
-#prev{left:8px}#next{right:8px}
-.card{position:relative;width:100%;height:clamp(300px,50vh,420px);transform-style:preserve-3d;transition:transform .5s cubic-bezier(.25,.8,.25,1);cursor:pointer;display:block;outline:none}
+#prev{left:10px}#next{right:10px}
+.card{position:relative;width:100%;height:clamp(340px,56vh,460px);transform-style:preserve-3d;transition:transform .5s cubic-bezier(.25,.8,.25,1);cursor:pointer;display:block;outline:none}
 .card.flip{transform:rotateY(180deg)}
 .card.noanim{transition:none}
-.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);display:flex;flex-direction:column;padding:18px 54px 16px;overflow:hidden}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:var(--sh);display:flex;flex-direction:column;padding:16px 16px 10px;overflow:hidden}
 .back{transform:rotateY(180deg);background:linear-gradient(180deg,#FBFDFA,var(--card))}
 .back::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--acc)}
-.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin:0 -36px}
+.meta{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--sub);margin:0}
 .meta b{font-weight:600;background:var(--soft);color:var(--main);padding:4px 10px;border-radius:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .meta span{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .txt{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;overflow:auto;padding:10px 0}
 .txt.term{word-break:auto-phrase;font-size:clamp(23px,6.4vw,38px);font-weight:700;line-height:1.3;text-wrap:balance;letter-spacing:-.01em}
 .txt.mean{font-size:clamp(16px,4vw,18px);line-height:1.85;text-align:left;justify-content:flex-start}
-.hint{font-size:12px;color:var(--sub);text-align:center;display:flex;align-items:center;justify-content:center;gap:6px}
+.hint{font-size:12px;color:var(--sub);text-align:center;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 50px}
+.txt.hf{flex-direction:column;align-items:stretch;justify-content:flex-start;text-align:left}
+.mw .fig,#qFig .fig,.lf .fig{display:block;width:100%;height:auto;background:#FAFCF9;border:1px solid var(--line);border-radius:12px}
+.mw .fig{margin:2px 0 10px}
+.mw p{margin:0}
+#qFig .fig{margin:4px 0 8px}
+.fb{margin-top:8px;min-height:36px;padding:0 12px;border:1px solid var(--line);background:var(--bg);border-radius:10px;font-size:13px;font-weight:600;color:var(--main)}
+.lf{margin-top:8px}
 .back .hint{color:var(--main)}
 .mark{position:absolute;right:16px;bottom:14px;font-size:12px;font-weight:700;color:var(--main);background:var(--soft);padding:2px 9px;border-radius:20px}
 .mark:empty{display:none}
-.empty{height:clamp(300px,50vh,420px);display:none;place-items:center;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:18px;color:var(--sub);padding:24px}
+.empty{height:clamp(340px,56vh,460px);display:none;place-items:center;text-align:center;background:var(--card);border:1px solid var(--line);border-radius:18px;color:var(--sub);padding:24px}
 .judge{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
 .judge button{min-height:56px;border-radius:14px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
 #ng{background:var(--card);color:var(--ng);border:1.5px solid #EBC3C3}
@@ -194,7 +201,7 @@ header.band{padding-top:max(20px,env(safe-area-inset-top))}
     <div class="qrow"><span class="ql" style="margin:0">問題数</span><div class="seg" id="qN" role="group" aria-label="問題数"></div></div>
   </div>
   <div id="qPlay">
-    <div class="qcard" id="qcard"><div class="meta"><b id="qCat"></b><span id="qScore"></span></div><div class="txt" id="qTxt"></div><div class="hint" id="qHint">答えを選んでください</div></div>
+    <div class="qcard" id="qcard"><div class="meta"><b id="qCat"></b><span id="qScore"></span></div><div class="txt" id="qTxt"></div><div id="qFig"></div><div class="hint" id="qHint">答えを選んでください</div></div>
     <div class="opts" id="opts"></div>
     <div class="qfoot"><span id="qPos"></span><button id="qNext">次へ</button></div>
   </div>
@@ -246,6 +253,7 @@ li.ch{display:block;background:none;border:0;padding:10px 2px 6px;margin:0;font-
   <ul id="ul"></ul>
 </section>
 
+<script src="diag.js"></script>
 <script>
 {
 const C={h:"AIの歴史・概要",m:"機械学習",d:"ディープラーニング基礎",t:"DLの手法",g:"生成AI",p:"AIプロジェクト・データ",s:"数学・統計",l:"法律・倫理"};
@@ -681,6 +689,8 @@ l|AIと雇用|AIによる自動化で仕事が置き換わる一方、新しい�
 const HI=new Set(["チューリングテスト", "ダートマス会議", "第1次AIブーム", "第2次AIブーム", "第3次AIブーム", "探索木", "幅優先探索", "深さ優先探索", "エキスパートシステム", "MYCIN", "知識獲得のボトルネック", "オントロジー", "フレーム問題", "シンボルグラウンディング問題", "中国語の部屋", "強いAI・弱いAI", "シンギュラリティ", "AI効果", "次元の呪い", "ノーフリーランチ定理", "ILSVRC", "AIのレベル分け", "特徴表現学習", "ブラックボックス問題", "教師あり学習", "教師なし学習", "強化学習", "半教師あり学習", "自己教師あり学習", "回帰", "分類", "線形回帰", "ロジスティック回帰", "サポートベクターマシン", "カーネルトリック", "決定木", "アンサンブル学習", "バギング", "ブースティング", "ランダムフォレスト", "k近傍法", "k-means法", "主成分分析", "協調フィルタリング", "マルコフ決定過程", "Q学習", "過学習", "汎化性能", "正則化", "L1正則化", "L2正則化", "ホールドアウト法", "交差検証", "混同行列", "正解率", "適合率", "再現率", "F値", "ROC曲線とAUC", "ε-greedy方策", "方策勾配法", "Actor-Critic", "未学習", "RMSE", "MAE", "コールドスタート問題", "バンディットアルゴリズム", "単純パーセプトロン", "多層パーセプトロン", "活性化関数", "シグモイド関数", "tanh関数", "ReLU", "ソフトマックス関数", "誤差逆伝播法", "勾配消失問題", "勾配爆発問題", "勾配降下法", "確率的勾配降下法", "学習率", "局所最適解", "鞍点", "モメンタム", "Adam", "ドロップアウト", "早期終了", "バッチ正規化", "損失関数", "平均二乗誤差", "交差エントロピー誤差", "ハイパーパラメータ", "グリッドサーチ", "オートエンコーダ", "事前学習", "ファインチューニング", "転移学習", "蒸留", "量子化", "プルーニング", "GPU", "TPU", "二重降下現象", "CNN", "畳み込み層", "プーリング層", "ストライド", "パディング", "ネオコグニトロン", "AlexNet", "ResNet", "データ拡張", "物体検出", "R-CNN", "YOLO", "セマンティックセグメンテーション", "インスタンスセグメンテーション", "U-Net", "RNN", "LSTM", "GRU", "Seq2Seq", "Attention", "Transformer", "Self-Attention", "Multi-Head Attention", "位置エンコーディング", "word2vec", "BERT", "GPT", "ViT", "CLIP", "GAN", "VAE", "拡散モデル", "DQN", "AlphaGo", "特徴マップ", "畳み込み層のパラメータ数", "GAP", "Query・Key・Value", "教師強制", "Mixup", "CutMix", "形態素解析", "TF-IDF", "Bag-of-Words", "skip-gramとCBOW", "MFCC", "WaveNet", "経験再生", "sim2real", "Zero-shot", "破壊的忘却", "大規模言語モデル", "基盤モデル", "スケーリング則", "プロンプトエンジニアリング", "Few-shot", "In-Context Learning", "Chain-of-Thought", "ハルシネーション", "RLHF", "RAG", "マルチモーダル", "プロンプトインジェクション", "インストラクションチューニング", "個人情報保護法", "個人識別符号", "要配慮個人情報", "匿名加工情報", "仮名加工情報", "著作権法第30条の4", "AI生成物の著作権", "依拠性", "不正競争防止法", "営業秘密", "限定提供データ", "AI・データの利用に関する契約ガイドライン", "AI事業者ガイドライン", "広島AIプロセス", "GDPR", "EU AI法", "説明可能AI", "LIME", "SHAP", "Grad-CAM", "アルゴリズムバイアス", "ディープフェイク", "敵対的事例攻撃", "データ汚染攻撃", "フィルターバブル", "ELSI", "自律型致死兵器システム", "準委任契約", "請負契約", "ハードローとソフトロー", "リスクベースアプローチ", "AIガバナンス", "公平性", "透明性", "アカウンタビリティ", "代理変数", "プライバシー・バイ・デザイン", "AI開発の4フェーズ", "CRISP-DM", "MLOps", "PoC", "データリーケージ", "アノテーション", "データの偏り", "コサイン類似度", "ユークリッド距離", "相関係数", "疑似相関", "正規分布", "分散と標準偏差", "条件付き確率", "p値", "最尤法"]);
 R.forEach(r=>r.p=HI.has(r.t));
 R.sort((a,b)=>b.p-a.p);
+const FG={};const fig=t=>t in FG?FG[t]:(FG[t]=(typeof DG!=='undefined'&&DG[t])?DG[t]():'');
+const setSide=(el,r,isMean)=>{if(isMean){const f=fig(r.t);if(f){el.innerHTML='<div class="mw">'+f+'<p></p></div>';el.querySelector('p').textContent=r.m;el.className='txt mean hf'}else{el.textContent=r.m;el.className='txt mean'}}else{el.textContent=r.t;el.className='txt term'}};
 const K='gkentei-cards-v1';
 let st={known:[],dir:'a',cat:'all',pri:'all',only:false};
 try{const s=JSON.parse(localStorage.getItem(K)||'null');if(s)st=Object.assign(st,s)}catch(e){}
@@ -724,11 +734,10 @@ const show=()=>{
   $('fCat').textContent=$('bCat').textContent=C[r.c]+(r.p?'・重要':'');
   const n=NUM.get(r.t);
   $('fSide').textContent='No.'+n+'・'+(a?'用語':'意味');$('bSide').textContent='No.'+n+'・'+(a?'意味':'用語');
-  $('fTxt').textContent=a?r.t:r.m;$('fTxt').className='txt '+(a?'term':'mean');
-  $('bTxt').textContent=a?r.m:r.t;$('bTxt').className='txt '+(a?'mean':'term');
+  setSide($('fTxt'),r,!a);setSide($('bTxt'),r,a);
   $('fMark').textContent=known.has(r.t)?'○ 覚えた':'';
   $('posT').textContent='No.'+n+' / '+TOT+(shuffled||deck.length!==TOT?'（'+(i+1)+' / '+deck.length+' 枚目）':'');
-  st.at=st.at||{};st.at[key()]=n;save();list();
+  st.at=st.at||{};st.at[key()]=n;save();markHere(n);
 };
 const flip=()=>{if(!deck.length)return;flipped=!flipped;$('card').classList.toggle('flip',flipped)};
 const tap=()=>{if(!deck.length)return;if(flipped)go(1);else flip()};
@@ -760,6 +769,7 @@ let sx=0,sy=0,swiped=false;
 $('card').addEventListener('touchstart',e=>{sx=e.touches[0].clientX;sy=e.touches[0].clientY;swiped=false},{passive:true});
 $('card').addEventListener('touchend',e=>{const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;if(Math.abs(dx)>70&&Math.abs(dx)>Math.abs(dy)*1.5){swiped=true;judge(dx>0);setTimeout(()=>swiped=false,350)}},{passive:true});
 
+const markHere=n=>{const o=$('ul').querySelector('.here');if(o)o.remove();const x=$('ul').querySelector('li[data-n="'+n+'"] h3');if(x)x.insertAdjacentHTML('beforeend','<em class="here">ここまで</em>')};
 const CK='<svg class="i" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const withCat=a=>{let c='';return a.map(r=>{const s=(r.c!==c?'<li class="ch">'+C[r.c]+'</li>':'')+li(r);c=r.c;return s}).join('')};
 let li;
@@ -768,11 +778,11 @@ const list=()=>{
   const rows=R.filter(r=>inS(r)&&(!q||(r.t+r.m).toLowerCase().includes(q)));
   $('cnt').textContent=rows.length+'語';
   const at=(st.at||{})[key()];
-  li=r=>{const k=known.has(r.t);return '<li><button class="st'+(k?' on':'')+'" data-t="'+esc(r.t)+'" aria-label="'+esc(r.t)+'を'+(k?'未習得に戻す':'覚えたにする')+'">'+(k?CK:'')+'</button><div><h3><span class="no">'+NUM.get(r.t)+'</span>'+esc(r.t)+(r.p?'<em class="pb">重要</em>':'')+(NUM.get(r.t)===at?'<em class="here">ここまで</em>':'')+'</h3><p>'+esc(r.m)+'</p></div></li>'};
+  li=r=>{const k=known.has(r.t);return '<li data-n="'+NUM.get(r.t)+'"><button class="st'+(k?' on':'')+'" data-t="'+esc(r.t)+'" aria-label="'+esc(r.t)+'を'+(k?'未習得に戻す':'覚えたにする')+'">'+(k?CK:'')+'</button><div><h3><span class="no">'+NUM.get(r.t)+'</span>'+esc(r.t)+(r.p?'<em class="pb">重要</em>':'')+(NUM.get(r.t)===at?'<em class="here">ここまで</em>':'')+'</h3><p>'+esc(r.m)+'</p>'+(fig(r.t)?'<button class="fb" data-f="'+esc(r.t)+'">図を見る</button><div class="lf" hidden></div>':'')+'</div></li>'};
   const grp=(t,a)=>a.length?'<li class="gh"><h3>'+t+'<small>'+a.length+'語・覚えた '+a.filter(r=>known.has(r.t)).length+'</small></h3></li>'+withCat(a):'';
   $('ul').innerHTML=st.pri==='all'||!st.pri?grp('優先度 高',rows.filter(r=>r.p))+grp('優先度 低',rows.filter(r=>!r.p)):withCat(rows);
 };
-$('ul').addEventListener('click',e=>{const b=e.target.closest('.st');if(!b)return;const t=b.dataset.t;known.has(t)?known.delete(t):known.add(t);save();list();show()});
+$('ul').addEventListener('click',e=>{const fb=e.target.closest('.fb');if(fb){const d=fb.nextElementSibling;if(d.hidden){d.innerHTML=fig(fb.dataset.f);d.hidden=false;fb.textContent='図を閉じる'}else{d.hidden=true;fb.textContent='図を見る'}return}const b=e.target.closest('.st');if(!b)return;const t=b.dataset.t;known.has(t)?known.delete(t):known.add(t);save();list();show()});
 $('q').addEventListener('input',list);
 const rs=$('reset');let armed=false;
 rs.onclick=()=>{if(!armed){armed=true;rs.textContent='もう一度押すとリセット';rs.style.color='var(--ng)';setTimeout(()=>{armed=false;rs.textContent='記録をリセット';rs.style.color=''},3000);return}known.clear();save();armed=false;rs.textContent='記録をリセット';rs.style.color='';build(false);list()};
@@ -803,7 +813,7 @@ const qShow=()=>{
   let pool=R.filter(x=>x.c===r.c&&x.t!==r.t);if(pool.length<3)pool=R.filter(x=>x.t!==r.t);
   const ch=shuf([r,...shuf(pool).slice(0,3)]);
   $('qCat').textContent=C[r.c]+(r.p?'・重要':'');$('qScore').textContent=qok+' 問正解';
-  $('qTxt').textContent=a?r.t:r.m;$('qTxt').className='txt '+(a?'term':'mean');
+  $('qTxt').textContent=a?r.t:r.m;$('qTxt').className='txt '+(a?'term':'mean');$('qFig').innerHTML='';
   $('qHint').textContent=a?'意味を選んでください':'用語を選んでください';$('qHint').style.color='';
   $('opts').innerHTML=ch.map((x,k)=>'<button class="opt'+(a?'':' term')+'" data-t="'+esc(x.t)+'"><i>'+'ABCD'[k]+'</i><span>'+esc(a?x.m:x.t)+'<small class="ex">'+(a?'→ '+esc(x.t):esc(x.m))+'</small></span></button>').join('');
   $('qPos').textContent=(qi+1)+' / '+qd.length+' 問目';$('qNext').style.visibility='hidden';
@@ -812,7 +822,7 @@ const qAns=b=>{
   if(qdone)return;qdone=true;const r=qd[qi],good=b.dataset.t===r.t;
   for(const o of $('opts').children){o.disabled=true;if(o.dataset.t===r.t)o.classList.add('ok')}
   if(good){qok++;$('qHint').textContent='正解！ カードをタップで次へ';$('qHint').style.color='var(--ok)'}else{b.classList.add('ng');qwrong.push(r);known.delete(r.t);save();list();$('qHint').textContent='不正解… 正解は緑。カードをタップで次へ';$('qHint').style.color='var(--ng)'}
-  $('qScore').textContent=qok+' 問正解';$('qNext').style.visibility='visible';
+  $('qScore').textContent=qok+' 問正解';$('qNext').style.visibility='visible';$('qFig').innerHTML=fig(r.t);
 };
 const qNextQ=()=>{if(!qdone)return;clearTimeout(qt);if(++qi<qd.length)return qShow();qEnd()};
 const qEnd=()=>{
